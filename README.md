@@ -145,7 +145,15 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
 ### 5. Zapret2 и MagiTrickle: важные правила совместимости
 
 - **Hardware / Software Flow Offloading должен быть ВЫКЛЮЧЕН** (`uci show firewall | grep offload`), иначе пакеты обходят `nftables`/`NFQUEUE` и **Zapret2** / **MagiTrickle** перестают перехватывать трафик.
-- **При использовании Smart DNS (`:5054`)** отключите в **MagiTrickle** пересекающиеся группы (например, стриминговые/AI-домены, которые вы уже разруливаете через Smart DNS), чтобы трафик не уходил по двойному кругу в `hev-socks5-tunnel`.
+- **При использовании Smart DNS (`:5054`)** отключите в **MagiTrickle** пересекающиеся группы (`Google AI`, `GeoBlock` и пересекающиеся AI-домены), чтобы Smart DNS-домены не заворачивались повторно в Mihomo (`hev-socks5-tunnel`). Дополнительно в `/etc/mihomo/config.yaml` рекомендуется добавить страховку, чтобы `sniffer.override-destination: true` не подменял IP Smart DNS-прокси на SNI-домен:
+  ```yaml
+  sniffer:
+    skip-dst-address:
+      - "<SMARTDNS_PROXY_IP>/32"
+
+  rules:
+    - IP-CIDR,<SMARTDNS_PROXY_IP>/32,DIRECT,no-resolve
+  ```
 - Если установлен **sTGWS** (TG WS Proxy), направляйте домены Telegram в `DIRECT` в Mihomo — перехват Telegram возьмёт на себя локальный прокси.
 
 ---

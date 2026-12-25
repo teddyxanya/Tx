@@ -6540,7 +6540,8 @@ doh_status() {
 		if [ "$(uci -q get https-dns-proxy.config.force_dns)" != "0" ]; then force=true
 		elif [ "$(uci -q get https-dns-proxy.config.canary_domains_mozilla)" != "0" ] && ! _dnsm_present; then _doh_force_apply; fi
 	fi
-	/etc/init.d/https-dns-proxy running >/dev/null 2>&1 && running=true
+	{ /etc/init.d/https-dns-proxy running >/dev/null 2>&1 || pidof https-dns-proxy >/dev/null 2>&1; } && running=true
+	[ "$running" = true ] && rm -f "$DOH_STOP" 2>/dev/null
 	[ -f "$DOH_STOP" ] && ! _doh_pkg && rm -f "$DOH_STOP"
 	_dn_canary_fix
 	printf '{"name":"%s","installed":%s,"stopped":%s,"current":"%s","running":%s,"force_dns":%s,"force_mode":"%s","resolvers":[%s],"steer_active":%s,"steer_installed":%s,"forkozz":%s,"fk_name":"%s","bootstrap_custom":"%s","luci_boots":[%s],"hosts_extra":%s,"failover":%s,"dnsm":%s,"net":%s,"own":[%s],"zapret_doh":"%s","podkoplite":%s}\n' \
@@ -6551,6 +6552,167 @@ doh_status() {
 		"$(_dnsm_present && echo true || echo false)" "$(_dn_json)" "$(_doh_own_json)" \
 		"$(if [ ! -x /etc/init.d/zapret ] || [ ! -f "$CONF" ]; then echo none; elif [ -f "$ZO_DOH_FLAG" ]; then echo on; else echo off; fi)" \
 		"$(_pkg_is_installed podkop-exp && echo true || echo false)"
+}
+
+
+_doh_port_up() {
+	local p="$1"
+	[ -n "$p" ] || return 1
+	if command -v ss >/dev/null 2>&1; then
+		ss -lun 2>/dev/null | grep -qE "[:.]${p}[[:space:]]" && return 0
+	elif command -v netstat >/dev/null 2>&1; then
+		netstat -lun 2>/dev/null | grep -qE ":${p}[[:space:]]" && return 0
+	fi
+	pidof https-dns-proxy >/dev/null 2>&1
+}
+
+doh_dual_status() {
+	local p_url s_url p_port s_port p_up=false s_up=false cnt=0 upd=false
+	p_url="$(uci -q get 'https-dns-proxy.@https-dns-proxy[0].resolver_url' 2>/dev/null)"
+	p_port="$(uci -q get 'https-dns-proxy.@https-dns-proxy[0].listen_port' 2>/dev/null)"
+	[ -n "$p_port" ] || p_port=5053
+	s_url="$(uci -q get 'https-dns-proxy.@https-dns-proxy[1].resolver_url' 2>/dev/null)"
+	s_port="$(uci -q get 'https-dns-proxy.@https-dns-proxy[1].listen_port' 2>/dev/null)"
+	[ -n "$s_port" ] || s_port=5054
+	[ -n "$p_url" ] && _doh_port_up "$p_port" && p_up=true
+	[ -n "$s_url" ] && _doh_port_up "$s_port" && s_up=true
+	if [ -f /etc/dnsmasq.d/smartdns_eof.conf ]; then
+		cnt="$(grep -c '^server=/' /etc/dnsmasq.d/smartdns_eof.conf 2>/dev/null || echo 0)"
+	fi
+	[ -f /etc/smartdns_eof_update.sh ] && upd=true
+	printf '{"primary_url":"%s","primary_port":"%s","smartdns_url":"%s","smartdns_port":"%s","primary_up":%s,"smartdns_up":%s,"domains_count":%s,"updater_present":%s}\n' \
+		"$(esc "$p_url")" "$(esc "$p_port")" "$(esc "$s_url")" "$(esc "$s_port")" "$p_up" "$s_up" "${cnt:-0}" "$upd"
+}
+
+doh_dual_set() {
+	local p_url="$1" s_url="$2" bad=""
+	for u in "$p_url" "$s_url"; do
+		[ -z "$u" ] && continue
+		case "$u" in
+			https://*) ;;
+			*) bad="$u" ;;
+		esac
+		printf '%s' "$u" | grep -q '[[:space:]]' && bad="$u"
+	done
+	[ -z "$bad" ] || { echo '{"error":"URL должен начинаться с https:// и не содержать пробелов"}'; return 1; }
+	[ -n "$p_url" ] || [ -n "$s_url" ] || { echo '{"error":"Укажите хотя бы один DoH URL"}'; return 1; }
+	if [ -n "$p_url" ]; then
+		uci -q get 'https-dns-proxy.@https-dns-proxy[0]' >/dev/null 2>&1 || {
+			uci -q add https-dns-proxy https-dns-proxy >/dev/null
+			uci -q set 'https-dns-proxy.@https-dns-proxy[0].listen_addr=127.0.0.1'
+			uci -q set 'https-dns-proxy.@https-dns-proxy[0].listen_port=5053'
+			uci -q set 'https-dns-proxy.@https-dns-proxy[0].bootstrap_dns=77.88.8.8,1.1.1.1'
+		}
+		uci -q set "https-dns-proxy.@https-dns-proxy[0].resolver_url=$p_url"
+		[ -n "$(uci -q get 'https-dns-proxy.@https-dns-proxy[0].listen_port' 2>/dev/null)" ] || uci -q set 'https-dns-proxy.@https-dns-proxy[0].listen_port=5053'
+		[ -n "$(uci -q get 'https-dns-proxy.@https-dns-proxy[0].listen_addr' 2>/dev/null)" ] || uci -q set 'https-dns-proxy.@https-dns-proxy[0].listen_addr=127.0.0.1'
+	fi
+	if [ -n "$s_url" ]; then
+		uci -q get 'https-dns-proxy.@https-dns-proxy[0]' >/dev/null 2>&1 || {
+			uci -q add https-dns-proxy https-dns-proxy >/dev/null
+			uci -q set 'https-dns-proxy.@https-dns-proxy[0].listen_addr=127.0.0.1'
+			uci -q set 'https-dns-proxy.@https-dns-proxy[0].listen_port=5053'
+			uci -q set 'https-dns-proxy.@https-dns-proxy[0].bootstrap_dns=77.88.8.8,1.1.1.1'
+			uci -q set 'https-dns-proxy.@https-dns-proxy[0].resolver_url=https://common.dot.dns.yandex.net/dns-query'
+		}
+		uci -q get 'https-dns-proxy.@https-dns-proxy[1]' >/dev/null 2>&1 || {
+			uci -q add https-dns-proxy https-dns-proxy >/dev/null
+			uci -q set 'https-dns-proxy.@https-dns-proxy[1].listen_addr=127.0.0.1'
+			uci -q set 'https-dns-proxy.@https-dns-proxy[1].listen_port=5054'
+			uci -q set 'https-dns-proxy.@https-dns-proxy[1].bootstrap_dns=77.88.8.8,1.1.1.1'
+		}
+		uci -q set "https-dns-proxy.@https-dns-proxy[1].resolver_url=$s_url"
+		[ -n "$(uci -q get 'https-dns-proxy.@https-dns-proxy[1].listen_port' 2>/dev/null)" ] || uci -q set 'https-dns-proxy.@https-dns-proxy[1].listen_port=5054'
+		[ -n "$(uci -q get 'https-dns-proxy.@https-dns-proxy[1].listen_addr' 2>/dev/null)" ] || uci -q set 'https-dns-proxy.@https-dns-proxy[1].listen_addr=127.0.0.1'
+	fi
+	uci -q commit https-dns-proxy
+	if ! uci -q get 'dhcp.@dnsmasq[0].server' 2>/dev/null | grep -q '127\.0\.0\.1#5053'; then
+		uci -q add_list 'dhcp.@dnsmasq[0].server=127.0.0.1#5053'
+		uci -q commit dhcp
+	fi
+	rm -f "$DOH_STOP" 2>/dev/null
+	/etc/init.d/https-dns-proxy enable >/dev/null 2>&1
+	_zm_run 25 /etc/init.d/https-dns-proxy restart >/dev/null 2>&1
+	_zm_run 25 /etc/init.d/dnsmasq restart >/dev/null 2>&1
+	sleep 1
+	printf '{"ok":true,"status":%s}\n' "$(doh_dual_status)"
+}
+
+doh_smartdns_update() {
+	[ -f /etc/smartdns_eof_update.sh ] || { echo '{"error":"Скрипт /etc/smartdns_eof_update.sh не найден"}'; return 1; }
+	local out rc cnt=0
+	out="$(_zm_run 45 sh /etc/smartdns_eof_update.sh 2>&1)"
+	rc=$?
+	if [ -f /etc/dnsmasq.d/smartdns_eof.conf ]; then
+		cnt="$(grep -c '^server=/' /etc/dnsmasq.d/smartdns_eof.conf 2>/dev/null || echo 0)"
+	fi
+	if [ "$rc" -ne 0 ]; then
+		printf '{"error":"%s","domains_count":%s}\n' "$(esc "$(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')")" "${cnt:-0}"
+		return 1
+	fi
+	printf '{"ok":true,"domains_count":%s,"output":"%s"}\n' "${cnt:-0}" "$(esc "$(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')")"
+}
+
+_awg3_hs_age() {
+	local ts now
+	command -v awg >/dev/null 2>&1 || { echo -1; return; }
+	ts="$(awg show awg0 latest-handshakes 2>/dev/null | awk 'NR==1 {print $2}')"
+	case "$ts" in ''|0|*[!0-9]*) echo -1; return ;; esac
+	now="$(date +%s)"
+	echo $((now - ts))
+}
+
+awg3_list() {
+	if [ ! -f /etc/awg3_sync.sh ]; then
+		echo '{"available":false,"active":"","handshake_age":-1,"nodes":[]}'
+		return 0
+	fi
+	local active hs raw nodes="" sep="" line
+	active="$(uci -q get network.awg0.description 2>/dev/null)"
+	hs="$(_awg3_hs_age)"
+	raw="$(_zm_run 20 sh /etc/awg3_sync.sh --list 2>/dev/null)"
+	while IFS= read -r line; do
+		line="$(printf '%s' "$line" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+		[ -n "$line" ] || continue
+		case "$line" in
+			Active:*|Current:*|active:*|Available*|Nodes:*|===*|---*) continue ;;
+		esac
+		line="$(printf '%s' "$line" | sed -E 's/^(\*|-|>|[0-9]+[.)])[[:space:]]+//')"
+		[ -n "$line" ] || continue
+		nodes="$nodes$sep\"$(esc "$line")\""
+		sep=","
+	done <<EOF
+$raw
+EOF
+	printf '{"available":true,"active":"%s","handshake_age":%s,"nodes":[%s]}\n' "$(esc "$active")" "$hs" "$nodes"
+}
+
+awg3_refresh() {
+	[ -f /etc/awg3_sync.sh ] || { echo '{"error":"Скрипт /etc/awg3_sync.sh не найден"}'; return 1; }
+	local out rc
+	out="$(_zm_run 45 sh /etc/awg3_sync.sh --refresh 2>&1)"
+	rc=$?
+	if [ "$rc" -ne 0 ]; then
+		printf '{"error":"%s"}\n' "$(esc "$(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')")"
+		return 1
+	fi
+	printf '{"ok":true,"output":"%s","list":%s}\n' "$(esc "$(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')")" "$(awg3_list)"
+}
+
+awg3_switch() {
+	local node="$1" out rc hs active
+	[ -f /etc/awg3_sync.sh ] || { echo '{"error":"Скрипт /etc/awg3_sync.sh не найден"}'; return 1; }
+	[ -n "$node" ] || { echo '{"error":"Не выбран узел AWG 3.1"}'; return 1; }
+	out="$(_zm_run 45 sh /etc/awg3_sync.sh "$node" 2>&1)"
+	rc=$?
+	if [ "$rc" -ne 0 ]; then
+		printf '{"error":"%s"}\n' "$(esc "$(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')")"
+		return 1
+	fi
+	hs="$(_awg3_hs_age)"
+	active="$(uci -q get network.awg0.description 2>/dev/null)"
+	printf '{"ok":true,"active":"%s","handshake_age":%s,"output":"%s","list":%s}\n' \
+		"$(esc "${active:-$node}")" "$hs" "$(esc "$(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')")" "$(awg3_list)"
 }
 
 DOH_BOOT_FILE="/opt/zapret-manager-luci/doh_bootstrap"
@@ -10819,6 +10981,9 @@ case "$cmd" in
 	doh_install)                         doh_install ;;
 	doh_remove)                          doh_remove ;;
 	doh_status)                          doh_status ;;
+	doh_dual_status)                     doh_dual_status ;;
+	doh_dual_set)                        doh_dual_set "$1" "$2" ;;
+	doh_smartdns_update)                 doh_smartdns_update ;;
 	doh_set)                              _doh_locked doh_set "$1" ;;
 	doh_probe)                            doh_probe "$1" ;;
 	doh_check)                            doh_check ;;
@@ -10872,6 +11037,9 @@ case "$cmd" in
 	autoupd_run)                          autoupd_run "$1" ;;
 	awg_status)                           awg_status ;;
 	awg_action)                           awg_action "$1" "$2" ;;
+	awg3_list)                            awg3_list ;;
+	awg3_refresh)                         awg3_refresh ;;
+	awg3_switch)                          awg3_switch "$1" ;;
 	term_status)                          term_status ;;
 	term_action)                          term_action "$1" "$2" ;;
 	tsc_status)                           tsc_status ;;
@@ -52170,6 +52338,9 @@ list_methods() {
 	json_add_object "hosts_file_set";         json_add_string "content" "string"; json_close_object
 	json_add_object "upload_part";            json_add_string "content" "string"; json_add_string "part" "string"; json_close_object
 	json_add_object "doh_status";             json_close_object
+	json_add_object "doh_dual_status";        json_close_object
+	json_add_object "doh_dual_set";           json_add_string "primary_url" "string"; json_add_string "smartdns_url" "string"; json_close_object
+	json_add_object "doh_smartdns_update";    json_close_object
 	json_add_object "doh_check";              json_close_object
 	json_add_object "doh_boot_check";         json_close_object
 	json_add_object "doh_probe";              json_add_string "provider" "string"; json_close_object
@@ -52217,6 +52388,9 @@ list_methods() {
 	json_add_object "versions_mode";          json_add_string "mode" "string"; json_close_object
 	json_add_object "awg_status";             json_close_object
 	json_add_object "awg_action";             json_add_string "action" "string"; json_add_string "mode" "string"; json_close_object
+	json_add_object "awg3_list";              json_close_object
+	json_add_object "awg3_refresh";           json_close_object
+	json_add_object "awg3_switch";            json_add_string "node" "string"; json_close_object
 	json_add_object "term_status";            json_close_object
 	json_add_object "term_action";            json_add_string "action" "string"; json_add_string "mode" "string"; json_close_object
 	json_add_object "tsc_status";             json_close_object
@@ -52391,6 +52565,9 @@ call_method() {
 		hosts_file_set)          json_get_var content content; printf '%s' "$content" | "$BACKEND" hosts_file_set @stdin ;;
 		upload_part)             json_get_var content content; json_get_var part part; printf '%s' "$content" | "$BACKEND" upload_part "$part" @stdin ;;
 		doh_status)              "$BACKEND" doh_status ;;
+		doh_dual_status)         "$BACKEND" doh_dual_status ;;
+		doh_dual_set)            json_get_var primary_url primary_url; json_get_var smartdns_url smartdns_url; "$BACKEND" doh_dual_set "$primary_url" "$smartdns_url" ;;
+		doh_smartdns_update)     "$BACKEND" doh_smartdns_update ;;
 		doh_check)               "$BACKEND" doh_check ;;
 		doh_boot_check)          "$BACKEND" doh_boot_check ;;
 		doh_probe)               json_get_var provider provider; "$BACKEND" doh_probe "$provider" ;;
@@ -52438,6 +52615,9 @@ call_method() {
 		versions_mode)           json_get_var mode mode; "$BACKEND" versions_mode "$mode" ;;
 		awg_status)              "$BACKEND" awg_status ;;
 		awg_action)              json_get_var action action; json_get_var mode mode; printf '%s' "$mode" | "$BACKEND" awg_action "$action" @stdin ;;
+		awg3_list)               "$BACKEND" awg3_list ;;
+		awg3_refresh)            "$BACKEND" awg3_refresh ;;
+		awg3_switch)             json_get_var node node; "$BACKEND" awg3_switch "$node" ;;
 		term_status)             "$BACKEND" term_status ;;
 		term_action)             json_get_var action action; json_get_var mode mode; printf '%s' "$mode" | "$BACKEND" term_action "$action" @stdin ;;
 		tsc_status)              "$BACKEND" tsc_status ;;
@@ -52528,6 +52708,7 @@ cat > '/usr/share/rpcd/acl.d/luci-app-zapret-manager.json' << 'ZM_INSTALLER_EOF'
 					"hosts_status",
 					"hosts_file_get",
 					"doh_status",
+					"doh_dual_status",
 					"doh_check",
 					"doh_boot_check",
 					"doh_probe",
@@ -52566,6 +52747,7 @@ cat > '/usr/share/rpcd/acl.d/luci-app-zapret-manager.json' << 'ZM_INSTALLER_EOF'
 					"health",
 					"versions",
 					"awg_status",
+					"awg3_list",
 					"monitor",
 					"monitor_procs",
 					"ui_net_get",
@@ -52631,6 +52813,8 @@ cat > '/usr/share/rpcd/acl.d/luci-app-zapret-manager.json' << 'ZM_INSTALLER_EOF'
 					"discord_set_fake",
 					"hosts_toggle",
 					"doh_set",
+					"doh_dual_set",
+					"doh_smartdns_update",
 					"doh_bootstrap_set",
 					"doh_force_set",
 					"doh_failover_set",
@@ -52694,6 +52878,8 @@ cat > '/usr/share/rpcd/acl.d/luci-app-zapret-manager.json' << 'ZM_INSTALLER_EOF'
 					"mixomo_warp_config_set",
 					"bytetube_action",
 					"awg_action",
+					"awg3_refresh",
+					"awg3_switch",
 					"monitor_action",
 					"zsec2_action",
 					"watch_set",
@@ -52987,6 +53173,9 @@ function zmDeclare(o) {
 var callStatus = zmDeclare({ object: 'zapret-manager', method: 'status', expect: {} });
 var callAwgStatus = zmDeclare({ object: 'zapret-manager', method: 'awg_status', expect: {} });
 var callAwgAction = zmDeclare({ object: 'zapret-manager', method: 'awg_action', params: ['action', 'mode'], expect: {} });
+var callAwg3List = zmDeclare({ object: 'zapret-manager', method: 'awg3_list', expect: {} });
+var callAwg3Refresh = zmDeclare({ object: 'zapret-manager', method: 'awg3_refresh', expect: {} });
+var callAwg3Switch = zmDeclare({ object: 'zapret-manager', method: 'awg3_switch', params: ['node'], expect: {} });
 var callTermStatus = zmDeclare({ object: 'zapret-manager', method: 'term_status', expect: {} });
 var callTermAction = zmDeclare({ object: 'zapret-manager', method: 'term_action', params: ['action', 'mode'], expect: {} });
 var callTscStatus = zmDeclare({ object: 'zapret-manager', method: 'tsc_status', expect: {} });
@@ -53123,6 +53312,9 @@ function bigSend(text, fn) {
 function bigText(call) { return function(text) { return bigSend(text, function(v) { return call(v); }); }; }
 function bigArg2(call) { return function(a, text) { return bigSend(text, function(v) { return call(a, v); }); }; }
 var callDohStatus = zmDeclare({ object: 'zapret-manager', method: 'doh_status', expect: {} });
+var callDohDualStatus = zmDeclare({ object: 'zapret-manager', method: 'doh_dual_status', expect: {} });
+var callDohDualSet = zmDeclare({ object: 'zapret-manager', method: 'doh_dual_set', params: ['primary_url', 'smartdns_url'], expect: {} });
+var callDohSmartdnsUpdate = zmDeclare({ object: 'zapret-manager', method: 'doh_smartdns_update', expect: {} });
 var callDohCheck = zmDeclare({ object: 'zapret-manager', method: 'doh_check', expect: {} });
 var callDohBootCheck = zmDeclare({ object: 'zapret-manager', method: 'doh_boot_check', expect: {} });
 var callDohProbe = zmDeclare({ object: 'zapret-manager', method: 'doh_probe', params: ['provider'], expect: {} });
@@ -56049,6 +56241,9 @@ return baseclass.extend({
 	hostsFileGet: callHostsFileGet,
 	hostsFileSet: bigText(callHostsFileSet),
 	dohStatus: callDohStatus,
+	dohDualStatus: callDohDualStatus,
+	dohDualSet: callDohDualSet,
+	dohSmartdnsUpdate: callDohSmartdnsUpdate,
 	dohCheck: callDohCheck,
 	dohBootCheck: callDohBootCheck,
 	dohProbe: callDohProbe,
@@ -56091,6 +56286,9 @@ return baseclass.extend({
 	mixomoWarpConfigSet: bigText(callMixomoWarpConfigSet),
 	health: callHealth,
 	awgStatus: callAwgStatus,
+	awg3List: callAwg3List,
+	awg3Refresh: callAwg3Refresh,
+	awg3Switch: callAwg3Switch,
 	awgAction: bigArg2(callAwgAction),
 	termStatus: callTermStatus,
 	termAction: bigArg2(callTermAction),
@@ -57706,7 +57904,61 @@ return view.extend({
 		checkHealth();
 		if (data.installed && !data.dnsm) setTimeout(function() { if (document.body.contains(wrap)) dohWarn(true); }, 600);
 		wrap.appendChild(hostsWarn);
+		var dualCard = E('div', { 'class': 'zm-card zm-kv' });
+		var dualState = null, dualBusy = false;
+		function renderDual() {
+			dualCard.innerHTML = '';
+			dualCard.appendChild(E('h3', {}, 'Dual-DoH (Основной :5053 + Smart DNS :5054)'));
+			if (!dualState) {
+				dualCard.appendChild(E('p', { 'class': 'zm-hint' }, 'Загрузка состояния Dual-DoH...'));
+				return;
+			}
+			var pPort = dualState.primary_port || '5053', sPort = dualState.smartdns_port || '5054';
+			var badges = E('div', { 'class': 'zm-actions', 'style': 'margin-bottom:10px;gap:8px;flex-wrap:wrap' }, [
+				E('span', { 'class': 'zm-badge ' + (dualState.primary_up ? 'zm-ok' : 'zm-off') }, ':' + pPort + ' — ' + (dualState.primary_up ? 'работает' : 'не слушает')),
+				E('span', { 'class': 'zm-badge ' + (dualState.smartdns_up ? 'zm-ok' : 'zm-off') }, ':' + sPort + ' — ' + (dualState.smartdns_up ? 'работает' : 'не слушает')),
+				E('span', { 'class': 'zm-badge zm-info' }, 'Доменов Smart DNS: ' + (dualState.domains_count || 0))
+			]);
+			dualCard.appendChild(badges);
+			var pIn = E('input', { 'class': 'cbi-input-text', 'type': 'text', 'value': dualState.primary_url || '', 'placeholder': 'https://common.dot.dns.yandex.net/dns-query', 'style': 'width:100%;max-width:520px' });
+			var sIn = E('input', { 'class': 'cbi-input-text', 'type': 'text', 'value': dualState.smartdns_url || '', 'placeholder': 'https://...', 'style': 'width:100%;max-width:520px' });
+			dualCard.appendChild(E('div', { 'class': 'zm-kv-row' }, [ E('span', { 'class': 'zm-kv-k' }, 'Основной DoH (:' + pPort + ')'), E('span', { 'class': 'zm-kv-v' }, [ pIn ]) ]));
+			dualCard.appendChild(E('div', { 'class': 'zm-kv-row' }, [ E('span', { 'class': 'zm-kv-k' }, 'Smart DNS DoH (:' + sPort + ')'), E('span', { 'class': 'zm-kv-v' }, [ sIn ]) ]));
+			dualCard.appendChild(E('p', { 'class': 'zm-hint' }, 'Обновляет @https-dns-proxy[0] и @https-dns-proxy[1] без сброса dnsmasq и списка Smart DNS.'));
+			var saveBtn = E('button', { 'class': 'cbi-button cbi-button-positive', 'disabled': dualBusy ? '' : null, 'click': function() {
+				var pu = pIn.value.trim(), su = sIn.value.trim();
+				if (!pu && !su) { zm.toast('Укажите хотя бы один DoH URL', 'warning'); return; }
+				dualBusy = true; renderDual();
+				zm.dohDualSet(pu, su).then(function(r) {
+					dualBusy = false;
+					if (!r || r.error) { zm.toast((r && r.error) || 'Ошибка сохранения Dual-DoH', 'error'); renderDual(); return; }
+					if (r.status) dualState = r.status;
+					zm.toast('Dual-DoH сохранён и перезапущен', 'info');
+					renderDual();
+					zm.dohStatus().then(function(d) { if (d && !d.error) { data = d; renderAll(); } }).catch(function() {});
+				}).catch(function() { dualBusy = false; zm.toast('Роутер не ответил', 'error'); renderDual(); });
+			} }, dualBusy ? 'Сохраняем...' : 'Сохранить Dual-DoH');
+			var updBtn = E('button', { 'class': 'cbi-button cbi-button-action', 'disabled': (dualBusy || !dualState.updater_present) ? '' : null, 'click': function() {
+				dualBusy = true; renderDual();
+				zm.dohSmartdnsUpdate().then(function(r) {
+					dualBusy = false;
+					if (!r || r.error) { zm.toast((r && r.error) || 'Ошибка обновления Smart DNS', 'error'); renderDual(); return; }
+					dualState.domains_count = r.domains_count || 0;
+					zm.toast('Smart DNS обновлён: ' + dualState.domains_count + ' доменов', 'info');
+					renderDual();
+				}).catch(function() { dualBusy = false; zm.toast('Роутер не ответил', 'error'); renderDual(); });
+			} }, 'Обновить список Smart DNS');
+			dualCard.appendChild(E('div', { 'class': 'zm-actions' }, [ saveBtn, updBtn ]));
+		}
+		function loadDual() {
+			zm.dohDualStatus().then(function(r) {
+				if (r && !r.error) { dualState = r; renderDual(); }
+			}).catch(function() {});
+		}
+		renderDual();
+		loadDual();
 		wrap.appendChild(card);
+		wrap.appendChild(dualCard);
 		wrap.appendChild(foCard);
 		wrap.appendChild(forceCard);
 		wrap.appendChild(netCard);
@@ -58279,7 +58531,69 @@ return view.extend({
 		renderAll();
 		wrap.appendChild(zm.rebootSlot());
 		wrap.appendChild(mainCard);
+		var awg3Card = E('div', { 'class': 'zm-card zm-kv' });
+		var awg3State = null, awg3Busy = false, awg3Sel = '';
+		function renderAwg3() {
+			awg3Card.innerHTML = '';
+			awg3Card.appendChild(E('h3', {}, 'AWG 3.1 из подписки (awg0)'));
+			if (!awg3State) {
+				awg3Card.appendChild(E('p', { 'class': 'zm-hint' }, 'Загрузка списка узлов AWG 3.1...'));
+				return;
+			}
+			if (!awg3State.available) {
+				awg3Card.appendChild(E('p', { 'class': 'zm-hint' }, 'Скрипт /etc/awg3_sync.sh не найден на роутере.'));
+				return;
+			}
+			var hs = typeof awg3State.handshake_age === 'number' ? awg3State.handshake_age : -1;
+			var hsOk = hs >= 0 && hs < 180;
+			var hsTxt = hs >= 0 ? ('handshake ' + hs + ' с назад') : 'нет handshake';
+			awg3Card.appendChild(E('div', { 'class': 'zm-actions', 'style': 'margin-bottom:10px;gap:8px;flex-wrap:wrap' }, [
+				E('span', { 'class': 'zm-badge ' + (awg3State.active ? 'zm-ok' : 'zm-off') }, 'Активный: ' + (awg3State.active || 'не задан')),
+				E('span', { 'class': 'zm-badge ' + (hsOk ? 'zm-ok' : 'zm-warn') }, hsTxt)
+			]));
+			var nodes = awg3State.nodes || [];
+			if (!awg3Sel || nodes.indexOf(awg3Sel) < 0) awg3Sel = (awg3State.active && nodes.indexOf(awg3State.active) >= 0) ? awg3State.active : (nodes[0] || '');
+			var sel = E('select', { 'class': 'cbi-input-select', 'style': 'max-width:420px;width:100%' },
+				nodes.length ? nodes.map(function(n) { return E('option', { 'value': n, 'selected': n === awg3Sel ? '' : null }, n); })
+					: [ E('option', { 'value': '' }, 'Список пуст — нажмите «Обновить список»') ]
+			);
+			sel.addEventListener('change', function() { awg3Sel = sel.value; });
+			awg3Card.appendChild(E('div', { 'class': 'zm-kv-row' }, [ E('span', { 'class': 'zm-kv-k' }, 'Узел AWG 3.1'), E('span', { 'class': 'zm-kv-v' }, [ sel ]) ]));
+			var swBtn = E('button', { 'class': 'cbi-button cbi-button-positive', 'disabled': (awg3Busy || !nodes.length) ? '' : null, 'click': function() {
+				var target = sel.value || awg3Sel;
+				if (!target) return;
+				awg3Busy = true; renderAwg3();
+				zm.awg3Switch(target).then(function(r) {
+					awg3Busy = false;
+					if (!r || r.error) { zm.toast((r && r.error) || 'Ошибка переключения AWG 3.1', 'error'); renderAwg3(); return; }
+					if (r.list) awg3State = r.list;
+					awg3Sel = r.active || target;
+					var age = typeof r.handshake_age === 'number' ? r.handshake_age : -1;
+					zm.toast('awg0 переключён на ' + awg3Sel + (age >= 0 ? ' (handshake ' + age + ' с)' : ''), 'info');
+					renderAwg3();
+				}).catch(function() { awg3Busy = false; zm.toast('Роутер не ответил', 'error'); renderAwg3(); });
+			} }, awg3Busy ? 'Переключаем...' : 'Переключить узел');
+			var refBtn = E('button', { 'class': 'cbi-button cbi-button-action', 'disabled': awg3Busy ? '' : null, 'click': function() {
+				awg3Busy = true; renderAwg3();
+				zm.awg3Refresh().then(function(r) {
+					awg3Busy = false;
+					if (!r || r.error) { zm.toast((r && r.error) || 'Ошибка обновления списка AWG 3.1', 'error'); renderAwg3(); return; }
+					if (r.list) awg3State = r.list;
+					zm.toast('Список AWG 3.1 обновлён (' + ((awg3State.nodes || []).length) + ' узлов)', 'info');
+					renderAwg3();
+				}).catch(function() { awg3Busy = false; zm.toast('Роутер не ответил', 'error'); renderAwg3(); });
+			} }, 'Обновить список');
+			awg3Card.appendChild(E('div', { 'class': 'zm-actions' }, [ swBtn, refBtn ]));
+		}
+		function loadAwg3() {
+			zm.awg3List().then(function(r) {
+				if (r && !r.error) { awg3State = r; renderAwg3(); }
+			}).catch(function() {});
+		}
+		renderAwg3();
+		loadAwg3();
 		wrap.appendChild(logEl);
+		wrap.appendChild(awg3Card);
 		wrap.appendChild(ifCard);
 		wrap.appendChild(fixCard);
 		wrap.appendChild(genCard);

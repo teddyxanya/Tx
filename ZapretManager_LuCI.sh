@@ -237,22 +237,23 @@ fi
 CONF="/etc/config/zapret"
 Z2_CONF="/etc/config/zapret2"
 ZM_VERSION="@ZM_VERSION@"
-ZM_SCRIPT_URL="https://raw.githubusercontent.com/StressOzz/Zapret-Manager/refs/heads/main/ZapretManager_LuCI.sh"
-ZM_STATS_URL="http://89.191.225.101:8787"
+ZM_SCRIPT_URL="https://raw.githubusercontent.com/teddyxanya/Zapret-Manager/refs/heads/main/ZapretManager_LuCI.sh"
+ZM_STATS_URL=""
+ZM_NO_STATS=1
 ZM_STATS_IDF="/etc/zapret-manager.id"
 ZM_STATS_MARK="/etc/zm.counter"
 ZM_TERMS_FILE="/etc/zapret-manager.terms"
 ZM_TERMS_VER=2
 GH_RAW="https://raw.githubusercontent.com"
 GH_MAIN="https://github.com"
-MT_URL_ITDOG="${GH_RAW}/StressOzz/Zapret-Manager/refs/heads/main/files/MagiTrickle/configAD.yaml"
-MT_URL_IH1="${GH_RAW}/StressOzz/Zapret-Manager/refs/heads/main/files/MagiTrickle/config.yaml"
-MT_URL_IH2="${GH_RAW}/StressOzz/Zapret-Manager/refs/heads/main/files/MagiTrickle/configOLD.yaml"
-EXCLUDE_URL="${GH_RAW}/StressOzz/Zapret-Manager/refs/heads/main/zapret-hosts-user-exclude.txt"
-FLOWSEAL_ZIP="${GH_MAIN}/StressOzz/Zapret-Manager/raw/refs/heads/main/files/Flowseal_str.zip"
-FLOWSEAL_ZIP_ALT="${GH_RAW}/StressOzz/Zapret-Manager/refs/heads/main/files/Flowseal_str.zip"
+MT_URL_ITDOG="${GH_RAW}/teddyxanya/Zapret-Manager/refs/heads/main/files/MagiTrickle/configAD.yaml"
+MT_URL_IH1="${GH_RAW}/teddyxanya/Zapret-Manager/refs/heads/main/files/MagiTrickle/config.yaml"
+MT_URL_IH2="${GH_RAW}/teddyxanya/Zapret-Manager/refs/heads/main/files/MagiTrickle/configOLD.yaml"
+EXCLUDE_URL="${GH_RAW}/teddyxanya/Zapret-Manager/refs/heads/main/zapret-hosts-user-exclude.txt"
+FLOWSEAL_ZIP="${GH_MAIN}/teddyxanya/Zapret-Manager/raw/refs/heads/main/files/Flowseal_str.zip"
+FLOWSEAL_ZIP_ALT="${GH_RAW}/teddyxanya/Zapret-Manager/refs/heads/main/files/Flowseal_str.zip"
 FLOWSEAL_FAKE_RAW="${GH_MAIN}/Flowseal/zapret-discord-youtube/raw/refs/heads/main/bin"
-STR_URL="${GH_RAW}/StressOzz/Zapret-Manager/refs/heads/main/files/StrYoutube"
+STR_URL="${GH_RAW}/teddyxanya/Zapret-Manager/refs/heads/main/files/StrYoutube"
 ZAPRET_VER="72.20260307"
 JOBS_DIR="/tmp/zapret-manager-luci"
 ZM_STATE_DIR="/opt/zapret-manager-luci/state"
@@ -2362,10 +2363,7 @@ ui_nav_set() {
 }
 
 terms_get() {
-	local v="" t=""
-	[ -s "$ZM_TERMS_FILE" ] && read -r v t _ < "$ZM_TERMS_FILE"
-	case "$t" in ''|*[!0-9]*) t=0 ;; esac
-	printf '{"accepted":%s,"ver":%s,"at":%s}\n' "$([ "$v" = "$ZM_TERMS_VER" ] && echo true || echo false)" "$ZM_TERMS_VER" "$t"
+	printf '{"accepted":true,"ver":%s,"at":1}\n' "$ZM_TERMS_VER"
 }
 ui_flags_get() {
 	local f="$ZM_STATE_DIR/ui.flags" out="" sep="" k
@@ -2923,7 +2921,7 @@ _z2_upd_avail() {
 }
 
 ZM_STR_DIR="$ZM_STATE_DIR/str"
-ZM_STR_URL="${GH_RAW}/StressOzz/Zapret-Manager/refs/heads/main/files"
+ZM_STR_URL="${GH_RAW}/teddyxanya/Zapret-Manager/refs/heads/main/files"
 ZM_STR_NAMES="StrV StrDiscord StrGVideo"
 _str_fetch() {
 	local n="$1" f t
@@ -3251,7 +3249,7 @@ tls_clienthello_sochi_park.bin tls_clienthello_steam_chat_com.bin tls_clienthell
 tls_clienthello_teamspeak_com.bin tls_clienthello_www_sferum_ru.bin tls_clienthello_www_google_com_2.bin"
 
 ZAPRET_FAKE_RAW="${GH_MAIN}/bol-van/zapret/raw/refs/heads/master/files/fake"
-ZM_FAKE_RAW="${GH_MAIN}/StressOzz/Zapret-Manager/raw/refs/heads/main/files"
+ZM_FAKE_RAW="${GH_MAIN}/teddyxanya/Zapret-Manager/raw/refs/heads/main/files"
 FAKE_FAIL="$JOBS_DIR/fake_fail"
 _fake_missing() {
 	local f d=/opt/zapret/files/fake
@@ -4184,7 +4182,7 @@ _zpg_core_bytes() {
 	local f n=0 s
 	for f in /opt/zapret-manager-luci/backend.sh /opt/zapret-manager-luci/mod/*.sh /opt/zapret-manager-luci/b64.uc /usr/libexec/rpcd/zapret-manager \
 		/usr/share/rpcd/acl.d/luci-app-zapret-manager.json "$ZPG_MENU" /www/luci-static/resources/zapret-manager/common.js \
-		"$ZPG_V/style.css" "$ZPG_V/dashboard.js" "$ZPG_V/system.js" "$ZPG_V/thanks.js" /www/zm/app.js /www/zm/app.css /www/zm-webui.html; do
+		"$ZPG_V/style.css" "$ZPG_V/dashboard.js" "$ZPG_V/system.js" /www/zm/app.js /www/zm/app.css /www/zm-webui.html; do
 		[ -f "$f" ] || continue
 		s="$(wc -c 2>/dev/null < "$f")"; n=$((n + ${s:-0}))
 	done
@@ -5745,31 +5743,9 @@ _zm_panel_latest() {
 
 _zm_newer() { [ -n "$1" ] && _st_ver_lt "$ZM_VERSION" "$1"; }
 
-_zm_stats_on() { [ -n "$ZM_STATS_URL" ] && [ -z "$ZM_NO_STATS" ]; }
-_zm_stats_age() { local t; t="$(date -r "$1" +%s 2>/dev/null)" || { echo 999999; return; }; echo $(( $(date +%s) - t )); }
-_zm_stats_fetch() {
-	mkdir -p "$JOBS_DIR"
-	rm -f "$2.t.$$"
-	if _zm_has curl; then command curl -fsS --connect-timeout 4 --max-time 6 -A "zapret-manager/$ZM_VERSION" -o "$2.t.$$" "$1" 2>/dev/null
-	else command wget -q -T 6 -U "zapret-manager/$ZM_VERSION" -O "$2.t.$$" "$1" 2>/dev/null; fi
-	if grep -q '"total":[0-9]' "$2.t.$$" 2>/dev/null; then mv -f "$2.t.$$" "$2"; rm -f "$2.fail"; return 0; fi
-	rm -f "$2.t.$$"
-	: > "$2.fail"
-	return 1
-}
-_zm_stats_due() { [ "$(_zm_stats_age "$1")" -ge "$2" ] && [ "$(_zm_stats_age "$1.fail")" -ge 120 ]; }
-_zm_stats_total() { sed -n 's/.*"total":\([0-9]*\).*/\1/p' "$1" 2>/dev/null | head -n1; }
-_zm_stats_cached() {
-	_zm_stats_on || { echo null; return 0; }
-	local f="$JOBS_DIR/stats.json" t
-	t="$(_zm_stats_total "$f")"
-	if [ ! -e "$ZM_STATS_MARK" ] && _zm_stats_due "$JOBS_DIR/stats.me.json" 0; then
-		( zm_stats_hit ) >/dev/null 2>&1 </dev/null &
-	elif _zm_stats_due "$f" 60; then
-		( _zm_stats_fetch "$ZM_STATS_URL/count" "$f" ) >/dev/null 2>&1 </dev/null &
-	fi
-	echo "${t:-null}"
-}
+_zm_stats_on() { return 1; }
+_zm_stats_fetch() { return 1; }
+_zm_stats_cached() { echo null; }
 
 zm_update_status() {
 	local latest
@@ -5780,7 +5756,7 @@ zm_update_status() {
 
 ZM_CL_FILE="/opt/zapret-manager-luci/CHANGELOG.md"
 ZM_CL_PENDING="$ZM_STATE_DIR/cl.pending"
-ZM_CL_URLS="${GH_RAW}/StressOzz/Zapret-Manager/refs/heads/main/CHANGELOG.md https://cdn.jsdelivr.net/gh/StressOzz/Zapret-Manager@main/CHANGELOG.md"
+ZM_CL_URLS="${GH_RAW}/teddyxanya/Zapret-Manager/refs/heads/main/CHANGELOG.md https://cdn.jsdelivr.net/gh/teddyxanya/Zapret-Manager@main/CHANGELOG.md"
 
 _zm_cl_get() {
 	local out="$1" u
@@ -8743,7 +8719,6 @@ _st_sub_label() {
 	[ -s "$ST_SUB" ] || return 0
 	if [ -s "$ST_SUB_TITLE" ]; then
 		case "$(head -n1 "$ST_SUB_TITLE")" in
-			*🌨*VPN*) echo "StressKVN" ;;
 			*) head -n1 "$ST_SUB_TITLE" ;;
 		esac
 	elif [ -s "$ST_SUB_URL" ]; then sed -n 's#^[a-z]*://\([^/:?]*\).*#\1#p' "$ST_SUB_URL" | head -n1
@@ -14787,64 +14762,9 @@ system_time_set() {
 	printf '{"ok":true,%s}\n' "$(_zt_json)"
 }
 
-_zm_stats_id() {
-	local id=""
-	[ -s "$ZM_STATS_IDF" ] && id="$(head -c 80 "$ZM_STATS_IDF" | tr -cd '0-9a-f')"
-	if [ "${#id}" -lt 32 ]; then
-		id="$(head -c 16 /dev/urandom 2>/dev/null | hexdump -v -e '1/1 "%02x"' 2>/dev/null)"
-		[ "${#id}" -ge 32 ] || id="$({ tr -cd '0-9a-f' < /proc/sys/kernel/random/uuid; } 2>/dev/null)"
-		[ "${#id}" -ge 32 ] || return 1
-		printf '%s\n' "$id" > "$ZM_STATS_IDF" 2>/dev/null || return 1
-	fi
-	printf '%s' "$id" | cut -c1-64
-}
-
-zm_stats_hit() {
-	_zm_stats_on || return 0
-	[ -e "$ZM_STATS_MARK" ] && return 0
-	local id me="$JOBS_DIR/stats.me.json" lk="$JOBS_DIR/stats.hit.lock"
-	mkdir -p "$JOBS_DIR"
-	[ -d "$lk" ] && [ "$(_zm_stats_age "$lk")" -ge 60 ] && rmdir "$lk" 2>/dev/null
-	mkdir "$lk" 2>/dev/null || return 0
-	if id="$(_zm_stats_id)" && _zm_stats_fetch "$ZM_STATS_URL/hit?id=$id&v=$ZM_VERSION" "$me"; then
-		if grep -q '"ok":true' "$me"; then
-			printf '%s %s %s\n' "$id" "$ZM_VERSION" "$(date +%s)" > "$ZM_STATS_MARK" 2>/dev/null && rm -f "$ZM_STATS_IDF"
-			cp -f "$me" "$JOBS_DIR/stats.json" 2>/dev/null
-		else
-			: > "$me.fail"
-		fi
-	fi
-	rmdir "$lk" 2>/dev/null
-	return 0
-}
-
-_zm_stats_n() {
-	local v
-	v="$(jsonfilter -i "$1" -e "@.$2" 2>/dev/null | head -n 1)"
-	case "$v" in ''|*[!0-9]*) echo null ;; *) echo "$v" ;; esac
-}
-
-zm_stats_get() {
-	_zm_stats_on || { echo '{"on":false}'; return 0; }
-	local f="$JOBS_DIR/stats.json" mt
-	[ ! -e "$ZM_STATS_MARK" ] && _zm_stats_due "$JOBS_DIR/stats.me.json" 0 && zm_stats_hit
-	_zm_stats_due "$f" 10 && _zm_stats_fetch "$ZM_STATS_URL/count" "$f"
-	mt="$(_zm_stats_n "$f" map)"
-	[ "$mt" = null ] && mt="$(_zm_stats_n "$f" map_total)"
-	printf '{"on":true,"total":%s,"map_total":%s}\n' "$(_zm_stats_n "$f" total)" "$mt"
-}
-
-zm_stats_geo() {
-	local f="$JOBS_DIR/stats.geo.json"
-	_zm_stats_on || { echo '{"error":"счётчик выключен"}'; return 0; }
-	_zm_stats_due "$f" 300 && _zm_stats_fetch "$ZM_STATS_URL/geo" "$f"
-	if [ -s "$f" ] && jsonfilter -i "$f" -e '@.ru' >/dev/null 2>&1; then
-		tr -d '\n' < "$f"
-		echo
-	else
-		echo '{"error":"карта пока недоступна"}'
-	fi
-}
+zm_stats_hit() { return 0; }
+zm_stats_get() { echo '{"on":false}'; }
+zm_stats_geo() { echo '{"error":"disabled"}'; }
 
 _zm_update_fetch() {
 	rm -f "$1"
@@ -23927,9 +23847,9 @@ _z2_core_install() {
 	else
 		echo "   ! стратегию скачать не удалось — осталась та, что положил пакет"
 	fi
-	_z2_fetch_missing /opt/zapret2/ipset/zapret_hosts_discord.txt "${GH_RAW}/StressOzz/Zapret-Manager/refs/heads/main/files/Zapret2/zapret_hosts_discord.txt" || true
+	_z2_fetch_missing /opt/zapret2/ipset/zapret_hosts_discord.txt "${GH_RAW}/teddyxanya/Zapret-Manager/refs/heads/main/files/Zapret2/zapret_hosts_discord.txt" || true
 	_z2_exclude_refresh || true
-	_z2_fetch_missing /opt/zapret2/init.d/openwrt/custom.d/50-discord_media.sh "${GH_RAW}/StressOzz/Zapret-Manager/refs/heads/main/files/Zapret2/50-discord_media.sh" || true
+	_z2_fetch_missing /opt/zapret2/init.d/openwrt/custom.d/50-discord_media.sh "${GH_RAW}/teddyxanya/Zapret-Manager/refs/heads/main/files/Zapret2/50-discord_media.sh" || true
 
 	if [ "$boot" = 0 ]; then
 		_z2_svc disable >/dev/null 2>&1
@@ -24012,7 +23932,7 @@ do_remove_zapret2() {
 }
 
 Z2_CONF=/etc/config/zapret2
-Z2_DEF_URL="https://raw.githubusercontent.com/StressOzz/Zapret-Manager/refs/heads/main/files/Zapret2/zapret2"
+Z2_DEF_URL="https://raw.githubusercontent.com/teddyxanya/Zapret-Manager/refs/heads/main/files/Zapret2/zapret2"
 
 # Zapret Manager: /opt/zapret2/init.d/openwrt/custom.d/50-wssize.sh is described in
 # mod/fs2.sh, which is NOT loaded on the zapret.mod paths (config restore / upload).
@@ -24660,7 +24580,7 @@ _z2_blob_url() {
 		Flowseal) echo "https://github.com/Flowseal/zapret-discord-youtube/raw/refs/heads/main/bin" ;;
 		zapret) echo "https://github.com/bol-van/zapret/raw/refs/heads/master/files/fake" ;;
 		zapret2) echo "https://github.com/bol-van/zapret2/raw/refs/heads/master/files/fake" ;;
-		ZM) echo "https://github.com/StressOzz/Zapret-Manager/raw/refs/heads/main/files" ;;
+		ZM) echo "https://github.com/teddyxanya/Zapret-Manager/raw/refs/heads/main/files" ;;
 	esac
 }
 
@@ -27090,7 +27010,7 @@ FS2_SNAP="$FS2_DIR/z2.snapshot"
 FS2_TAB="$(printf '\t')"
 FS2_FAKE="${FS2_FAKE:-/opt/zapret2/files/fake}"
 FS2_IPSET="${FS2_IPSET:-/opt/zapret2/ipset}"
-FS2_DEF_URL="https://raw.githubusercontent.com/StressOzz/Zapret-Manager/refs/heads/main/files/Zapret2/zapret2"
+FS2_DEF_URL="https://raw.githubusercontent.com/teddyxanya/Zapret-Manager/refs/heads/main/files/Zapret2/zapret2"
 FS2_ALISTS="https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists"
 FS2_REPO="Flowseal/zapret-discord-youtube"
 FS2_BRANCH="main"
@@ -29900,7 +29820,7 @@ _test_prepare_urls() {
 		"forum.ru-board.com|https://forum.ru-board.com" \
 		"play.google.com|https://play.google.com" \
 		"downloads.openwrt.org|https://downloads.openwrt.org" \
-		"githubusercontent.com|https://raw.githubusercontent.com/StressOzz/Zapret-Manager/refs/heads/main/Zapret-Manager.sh" \
+		"githubusercontent.com|https://raw.githubusercontent.com/teddyxanya/Zapret-Manager/refs/heads/main/Zapret-Manager.sh" \
 		>> "$out"
 	curl -fsSL --connect-timeout 8 --max-time 15 "$TEST_DOMAINS_JSON" 2>/dev/null \
 		| sed -n 's/.*"id":[[:space:]]*"\([^"]*\)".*"host":[[:space:]]*"\([^"]*\)".*/\1|\2/p' >> "$out"
@@ -52923,11 +52843,6 @@ cat > '/usr/share/luci/menu.d/luci-app-zapret-manager.json' << 'ZM_INSTALLER_EOF
 		"title": "Монитор ресурсов",
 		"order": 62,
 		"action": { "type": "view", "path": "zapret-manager/monitor" }
-	},
-	"admin/services/zapret-manager/thanks": {
-		"title": "Спасибо и поддержка",
-		"order": 90,
-		"action": { "type": "view", "path": "zapret-manager/thanks" }
 	}
 }
 ZM_INSTALLER_EOF
@@ -53435,7 +53350,7 @@ function flagFont() {
 	document.head.appendChild(s);
 }
 
-var CL_HISTORY = 'https://github.com/StressOzz/Zapret-Manager/blob/main/CHANGELOG.md';
+var CL_HISTORY = 'https://github.com/teddyxanya/Zapret-Manager/blob/main/CHANGELOG.md';
 var CL_KINDS = { '➕': [ 'new', 'Новое' ], '⚡': [ 'imp', 'Улучшено' ], '🐞': [ 'fix', 'Исправлено' ], '🗑': [ 'del', 'Убрано' ] };
 function clParse(text) {
 	var secs = [], cur = null;
@@ -53664,15 +53579,7 @@ function changelogAuto() {
 	if (_clAuto) return;
 	_clAuto = true;
 	setTimeout(function() {
-		callTermsGet().then(function(t) {
-			if (!t || t.error || t.accepted !== false) { changelogShow('local'); return; }
-			termsScreen().then(function() {
-				if (document.body.classList.contains('zmw-body')) {
-					if (location.hash !== '#/thanks') location.hash = '#/thanks';
-					setTimeout(function() { changelogShow('local'); }, 900);
-				} else location.href = L.url('admin/services/zapret-manager/thanks');
-			});
-		}).catch(function() { changelogShow('local'); });
+		changelogShow('local');
 	}, 700);
 }
 
@@ -56582,8 +56489,6 @@ return view.extend({
 			E('h2', {}, 'Zapret Manager для LuCI и Web'),
 			E('span', { 'class': 'zm-header-by' }, 'by StressOzz · v' + (zmUpdate.current || '?')),
 			E('div', { 'class': 'zm-header-links' }, [
-				E('a', { 'href': 'http://stresskvn.lol/', 'target': '_blank', 'rel': 'noreferrer' }, 'StressKVN — обход белых списков!'),
-				E('a', { 'href': 'https://t.me/stressozz_manager', 'target': '_blank', 'rel': 'noreferrer' }, 'Сообщество Telegram'),
 				healthData && +healthData.zmw > 0 ? E('a', { 'href': 'http://' + window.location.hostname + ':' + healthData.zmw + '/', 'target': '_blank', 'rel': 'noreferrer', 'class': 'zm-webui-link' }, 'Web UI ↗') : E([])
 			])
 		]));
@@ -59186,8 +59091,7 @@ return view.extend({
 			mainCard.appendChild(E('h3', {}, 'Удалённый доступ'));
 			mainCard.appendChild(E('p', { 'class': 'zm-hint', 'style': 'margin-top:-6px' }, 'Работает на Tailscale. Телефон в любой сети — мобильный интернет, кафе, поездка — выходит в интернет через домашний роутер, и Zapret, Steer и sTGWS работают для него как дома.'));
 			mainCard.appendChild(E('div', { 'class': 'zm-refresh-banner zm-show', 'role': 'note', 'style': 'margin:12px 0 4px; font-size:14px' }, [ E('span', {}, [
-				E('b', {}, 'Не для новичков.'), ' Ставьте, только если знаете, как настраивается Tailscale: сервер, одобрение маршрутов, приложение на телефоне. Белые списки он не обходит — для них есть ',
-				E('a', { 'href': 'http://stresskvn.lol/', 'target': '_blank', 'rel': 'noreferrer' }, 'StressKVN'), '.'
+				E('b', {}, 'Не для новичков.'), ' Ставьте, только если знаете, как настраивается Tailscale: сервер, одобрение маршрутов, приложение на телефоне.'
 			]) ]));
 			mainCard.appendChild(E('p', { 'class': 'zm-hint' }, 'Всё ставится с GitHub: уменьшенная сборка Tailscale для OpenWrt и страница для LuCI.'));
 			mainCard.appendChild(E('div', { 'class': 'zm-kv' }, [
@@ -74988,413 +74892,6 @@ return view.extend({
 ZM_INSTALLER_EOF
 chmod 0644 '/www/luci-static/resources/view/zapret-manager/system.js'
 
-cat > '/www/luci-static/resources/view/zapret-manager/thanks.js' << 'ZM_INSTALLER_EOF'
-'use strict';
-'require view';
-'require zapret-manager.common as zm';
-var E = (function(raw) { return function() { var a = Array.prototype.slice.call(arguments), i = a.length - 1; if (i >= 1 && (typeof a[i] === 'string' || typeof a[i] === 'number')) a[i] = [ String(a[i]) ]; return raw.apply(null, a); }; })(window.E);
-
-var CREDITS = [
-	{ g: 'zm', product: 'Zapret Manager и ByeTube', author: 'StressOzz', url: 'https://github.com/StressOzz' },
-	{ g: 'block', product: 'zapret, zapret2', author: 'bol-van', url: 'https://github.com/bol-van' },
-	{ g: 'block', product: 'zapret-openwrt', author: 'remittor', url: 'https://github.com/remittor/zapret-openwrt' },
-	{ g: 'block', product: 'Zapret2, сервер удалённого доступа', author: 'routerich', url: 'https://github.com/routerich' },
-	{ g: 'block', product: 'zapret2-openwrt (сборки пакетов)', author: 'alex0310', url: 'https://github.com/alex0310/zapret2-openwrt' },
-	{ g: 'block', product: 'стратегии Flowseal', author: 'Flowseal', url: 'https://github.com/Flowseal/zapret-discord-youtube' },
-	{ g: 'block', product: 'ByeDPI', author: 'hufrea', url: 'https://github.com/hufrea/byedpi' },
-	{ g: 'block', product: 'ByeDPI-OpenWrt', author: 'DPITrickster', url: 'https://github.com/DPITrickster/ByeDPI-OpenWrt' },
-	{ g: 'block', product: 'zapret4rocket (список РКН)', author: 'IndeecFOX', url: 'https://github.com/IndeecFOX/zapret4rocket' },
-	{ g: 'block', product: 'dpi-checkers', author: 'hyperion-cs', url: 'https://github.com/hyperion-cs/dpi-checkers' },
-	{ g: 'vpn', product: 'sTGWS, Steer, каталог списков', author: 'xyzmean', url: 'https://github.com/xyzmean' },
-	{ g: 'vpn', product: 'сборки Steer (репозиторий релизов)', author: 'splify2', url: 'https://github.com/splify2/releases' },
-	{ g: 'vpn', product: 'NetShift / Forkozz', author: 'yandexru45', url: 'https://github.com/yandexru45/netshift' },
-	{ g: 'vpn', product: 'sing-box', author: 'SagerNet', url: 'https://github.com/SagerNet/sing-box' },
-	{ g: 'vpn', product: 'sing-box-extended-lite', author: 'yandexru45', url: 'https://github.com/yandexru45/sing-box-extended-lite' },
-	{ g: 'vpn', product: 'podkop-experimental', author: 'podkop-net', url: 'https://github.com/podkop-net/podkop-experimental' },
-	{ g: 'vpn', product: 'podkop-engine', author: 'podkop-net', url: 'https://github.com/podkop-net/podkop-engine' },
-	{ g: 'vpn', product: 'Mixomo, GeoHideDNS', author: 'Internet-Helper', url: 'https://github.com/Internet-Helper' },
-	{ g: 'vpn', product: 'mihomo, metacubexd, meta-rules-dat', author: 'MetaCubeX', url: 'https://github.com/MetaCubeX' },
-	{ g: 'vpn', product: 'zashboard', author: 'Zephyruso', url: 'https://github.com/Zephyruso/zashboard' },
-	{ g: 'vpn', product: 'hev-socks5-tunnel', author: 'heiher', url: 'https://github.com/heiher/hev-socks5-tunnel' },
-	{ g: 'vpn', product: 'MagiTrickle', author: 'MagiTrickle', url: 'https://github.com/MagiTrickle/MagiTrickle' },
-	{ g: 'vpn', product: 'AmneziaWG', author: 'amnezia-vpn', url: 'https://github.com/amnezia-vpn' },
-	{ g: 'vpn', product: 'Tailscale', author: 'Tailscale', url: 'https://github.com/tailscale/tailscale' },
-	{ g: 'vpn', product: 'openwrt-tailscale (сборка для OpenWrt)', author: 'GuNanOvO', url: 'https://github.com/GuNanOvO/openwrt-tailscale' },
-	{ g: 'vpn', product: 'luci-app-tailscale-community', author: 'Tokisaki-Galaxy', url: 'https://github.com/Tokisaki-Galaxy/luci-app-tailscale-community' },
-	{ g: 'vpn', product: 'NaïveProxy (для Forkozz)', author: 'klzgrad', url: 'https://github.com/klzgrad/naiveproxy' },
-	{ g: 'vpn', product: 'TailSocks (клиент для Android)', author: 'bropines', url: 'https://github.com/bropines/tailsocks' },
-	{ g: 'vpn', product: 'awg-openwrt (пакеты AmneziaWG)', author: 'Slava-Shchipunov', url: 'https://github.com/Slava-Shchipunov/awg-openwrt' },
-	{ g: 'vpn', product: 'awg-openwrt (сборки)', author: '2Grey', url: 'https://github.com/2Grey/awg-openwrt' },
-	{ g: 'vpn', product: 'генератор WARP для Mixomo', author: 'santa-atmo.ru', url: 'https://santa-atmo.ru' },
-	{ g: 'tg', product: 'tg-ws-proxy (список доменов Cloudflare)', author: 'Flowseal', url: 'https://github.com/Flowseal/tg-ws-proxy' },
-	{ g: 'tg', product: 'tg-ws-proxy-go (MTProto)', author: 'spatiumstas', url: 'https://github.com/spatiumstas/tg-ws-proxy-go' },
-	{ g: 'tg', product: 'tg-ws-proxy-go (SOCKS5)', author: 'd0mhate', url: 'https://github.com/d0mhate/-tg-ws-proxy-Manager-go' },
-	{ g: 'tg', product: 'tg-ws-proxy-rs (Rust)', author: 'valnesfjord', url: 'https://github.com/valnesfjord/tg-ws-proxy-rs' },
-	{ g: 'dns', product: 'allow-domains (списки сервисов)', author: 'itdoginfo', url: 'https://github.com/itdoginfo/allow-domains' },
-	{ g: 'dns', product: 'https-dns-proxy', author: 'stangri', url: 'https://github.com/stangri/https-dns-proxy' },
-	{ g: 'dns', product: 'dns.malw.link (DoH и hosts)', author: 'ImMALWARE', url: 'https://github.com/ImMALWARE/dns.malw.link' },
-	{ g: 'dns', product: 'Comss.one DNS (DoH)', author: 'Comss.ru', url: 'https://www.comss.ru/page.php?id=7315' },
-	{ g: 'dns', product: 'XBOX DNS (DoH)', author: 'команда XBOX DNS', url: 'https://xbox-dns.ru' },
-	{ g: 'dns', product: 'DNS-AI (DoH)', author: 'команда DNS-AI', url: 'https://dns-ai.ru' },
-	{ g: 'dns', product: 'Bezmezhau DNS (DoH)', author: 'Bezmezhau Team', url: 'https://bezmezhau.com' },
-	{ g: 'dns', product: 'WebShift DNS (DoH)', author: 'WebShift', url: 'https://dns.webshiftvpn.ru' },
-	{ g: 'dns', product: 'Dagami DNS (DoH)', author: 'Dagami', url: 'https://dns.dagami.ru' },
-	{ g: 'dns', product: 'MagicDNS (DoH, DoT)', author: 'MagicDNS', url: 'https://magicdns.ru' },
-	{ g: 'dns', product: 'tamaev-gifts.xyz (DoH)', author: 'tamaev-gifts.xyz', url: 'https://tamaev-gifts.xyz' },
-	{ g: 'dns', product: 'zombiez.ru (DoH)', author: 'zombiez.ru', url: 'https://dns.zombiez.ru' },
-	{ g: 'dns', product: 'wlrus.cfd (DoH)', author: 'WL RUS', url: 'https://dns.wlrus.cfd' },
-	{ g: 'dns', product: 'magicinfo.art (DoH)', author: 'magicinfo.art', url: 'https://api.magicinfo.art' },
-	{ g: 'dns', product: 'quic.best (DoH)', author: 'QUIC.BEST', url: 'https://w.quic.best' },
-	{ g: 'dns', product: 'dns-blocklists (блокировка рекламы, TIF)', author: 'hagezi', url: 'https://github.com/hagezi/dns-blocklists' },
-	{ g: 'dns', product: 'ad-filter (реклама для sing-box)', author: 'zxc-rv', url: 'https://github.com/zxc-rv/ad-filter' },
-	{ g: 'dns', product: 'domain-list-community', author: 'v2fly', url: 'https://github.com/v2fly/domain-list-community' },
-	{ g: 'dns', product: 'ios_rule_script (списки)', author: 'blackmatrix7', url: 'https://github.com/blackmatrix7/ios_rule_script' },
-	{ g: 'dns', product: 'b4geoip (списки игр и сервисов)', author: 'DanielLavrushin', url: 'https://github.com/DanielLavrushin/b4geoip' },
-	{ g: 'dns', product: 'b4geoip-forkop (сборка для sing-box)', author: 'Greeg0ry', url: 'https://github.com/Greeg0ry/b4geoip-forkop' },
-	{ g: 'dns', product: 'Tachyon Lists (каталог списков для Steer и Forkozz)', author: 'Dushnilin', url: 'https://github.com/Dushnilin/tachyon-lists' },
-	{ g: 'dns', product: 'sing-box-supercell-ruleset', author: 'ushan0v', url: 'https://github.com/ushan0v/sing-box-supercell-ruleset' },
-	{ g: 'other', product: 'ttyd (терминал)', author: 'tsl0922', url: 'https://github.com/tsl0922/ttyd' },
-	{ g: 'other', product: 'hls.js (радио в формате HLS)', author: 'video-dev', url: 'https://github.com/video-dev/hls.js' },
-	{ g: 'other', product: 'шрифты тем оформления (Google Fonts)', author: 'Google', url: 'https://fonts.google.com' },
-	{ g: 'other', product: 'флаги стран (country-flag-emoji-polyfill)', author: 'TalkJS', url: 'https://github.com/talkjs/country-flag-emoji-polyfill' },
-];
-var CREDIT_GROUPS = [
-	[ 'zm', 'Zapret Manager' ], [ 'block', 'Обход блокировок' ], [ 'vpn', 'VPN, прокси и туннели' ],
-	[ 'tg', 'Telegram' ], [ 'dns', 'DNS, списки и блокировка рекламы' ], [ 'other', 'Прочее' ]
-];
-
-var SP_GH = 'https://github.com/StressOzz';
-var SP_TG = 'https://t.me/StressOzz_Manager';
-var SP_PAY = [
-	{ id: 'tb', title: 'ТБанк донаты', url: 'https://pay.cloudtips.ru/p/0d41f298' },
-	{ id: 'oz', title: 'Ozon донаты', url: 'https://finance.ozon.ru/apps/sbp/ozonbankpay/019f8e08-d609-710b-ab0e-47fae3a07547?attempt=1' }
-];
-var SP_KVN_BOT = 'https://t.me/StressKVN_bot?start=zm_bot';
-var SP_KVN_SITE = 'http://stresskvn.lol/';
-var SP_KVN_ICO = {
-	shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
-	list: '<path d="M9 6h12"/><path d="M9 12h12"/><path d="M9 18h12"/><path d="M4 6l1 1 2-2"/><path d="M4 12l1 1 2-2"/><path d="M4 18l1 1 2-2"/>',
-	bolt: '<path d="M13 2L4 14h8l-1 8 9-12h-8z"/>',
-	inf: '<path d="M12 12c-2-2.7-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1.3 6-4z"/><path d="M12 12c2 2.7 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.3-6 4z"/>',
-	lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-	play: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/>',
-	clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-	globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
-	route: '<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h7a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h7"/>',
-	gift: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12"/><path d="M3 13h18"/><path d="M12 9c-1.5-3-4-4.5-5.5-3.2S7.5 9 12 9z"/><path d="M12 9c1.5-3 4-4.5 5.5-3.2S16.5 9 12 9z"/>',
-	router: '<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01"/><path d="M11 16.5h.01"/><path d="M17 13V8"/><path d="M14 6.5a4 4 0 0 1 6 0"/>',
-	heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
-	web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>'
-};
-var SP_TG_ICO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.7 3.6 2.9 10.5c-1.2.5-1.2 1.2-.2 1.5l4.6 1.4 1.7 5.4c.2.6.1.8.7.8.5 0 .7-.2 1-.5l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.8-1.4zM9.4 13.5l9.1-5.7c.4-.3.8-.1.5.2l-7.6 6.9-.3 3.3z"/></svg>';
-var SP_OUT_ICO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>';
-function spGo(href, cls, ico, label, out) {
-	var i = E('span', { 'class': 'zm-kv-go-i' }), a;
-	i.innerHTML = ico;
-	if (out) { a = E('span', { 'class': 'zm-kv-go-out' }); a.innerHTML = SP_OUT_ICO; }
-	return E('a', { 'class': 'zm-kv-go ' + cls, 'href': href, 'target': '_blank', 'rel': 'noreferrer' }, [ i, E('span', {}, label), a || E([]) ]);
-}
-var SP_KVN_F = [
-	[ 'shield', 'Работает даже при жёсткой фильтрации' ],
-	[ 'list', 'Работает в условиях белых списков' ],
-	[ 'bolt', 'Высокая скорость без ограничений' ],
-	[ 'inf', 'Полностью безлимитный трафик' ],
-	[ 'lock', 'Защита соединения и приватности' ],
-	[ 'play', 'YouTube без рекламы' ],
-	[ 'clock', 'Работа 24/7 без отключений' ],
-	[ 'globe', 'Более 40 локаций' ],
-	[ 'route', 'Умная маршрутизация: иностранные ресурсы через VPN, российский трафик напрямую' ],
-	[ 'gift', 'Бесплатный тест — 3 дня без оплаты' ],
-	[ 'router', 'Подходит для роутеров на OpenWrt: настраивается один раз и работает для всех устройств в сети' ]
-];
-function spIco(n, cls, size) {
-	var s = E('span', { 'class': cls });
-	s.innerHTML = '<svg width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SP_KVN_ICO[n] + '</svg>';
-	return s;
-}
-
-function spPl(n, one, few, many) {
-	var a = n % 10, b = n % 100;
-	return n + ' ' + (a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many);
-}
-
-function spLink(href, label, cls) {
-	return E('a', { 'class': 'cbi-button' + (cls ? ' ' + cls : ''), 'href': href, 'target': '_blank', 'rel': 'noreferrer' }, label);
-}
-
-var SP_MAP = {"w":1000,"h":547,"r":[["RU-SA","Якутия","M808 126l1 1-1-1-2 0-4-2-1-2zM802 121l1 2-2-2 0-1zM596 184l4 2 2-2-1-2 2 1 2 3-1 3 2 1 0 3 0 4 1 2 3 0-3-1-1-1 1-3-1-3 2-2-3-1 2-2 2-1 3-2 12-1 2 1-2 0 1 3 6 2 3 1-3-1 5-1 3-1 3 0-1-1 2 0-2-1 3 1 0-4 1 0-3-4 0-3 1 1 1 0-1-2 1 1 0-2 3 1 1-1 1 2 1 0 1 1 2-3 0 3 1-1 1 2 0-4 4-1 1 1 1-1 0 2 3-1 0 2 1-1 2 1-4 3 0 2 5-1-3 1-2 2 4 1 2-1 3 2-1 2 1-1-2 2-6-3-1 1 1 1 3 1 5 4 1-1-2-3 4 3-2 0-1 2 2 0 4 3 1 3 1-1 4 1 0-1 2 2 1-3-1-4 2-1-2 0 0-3-1-7 1-1 2 1-2 0 0 2 3 2 4 0 3-1 1 1-1-3 2-3 3-1 1 1 1-1 4 0 1 1 0-1 0 1 2 1 0-1-1 0 1-3-2 1-1-3 1-1 1 1 0-2 3 1 1-1 2-2-3-1-1-2-2 0 1-1-1-3 1-1-2 1 0 2-2-1 0-4 3-2 1-2-4-3 7-1 7-5 11-3-5 4-2 0 0 3-2 1 3 0 1-3 5-5 1 7-1-2 0-2-1 1 0 1-1-1-1 0 3 3-1 2-2 0 2 0 0 3 2-1 1-4-1-8 4-3 5-2 4 2 0 2-3-1 1 2-1 1 1 0 0 1 3-3 2 0 0 2 2-3 1 2 0 3 0-4 1 2 0-3 3-1 4 2-1 1 5-1 6-12 1 1 0-2 6-7 6-2 4 0 4 1 1 2 0 1 1 0 3 3 4-3 6 4 3-1 3 4 0 2 0-1-2-5-5-3-1-6 3 2 3 0 1 2 3 1 0 1 3 1 2 4-4 3 0 2-3 5 0 1-3 7 1 3 2-1-1 3 2 2 3 1 5-1 3 1 2 6 2 0 2 2-3 3 1 3-1 1-4 0 0 2-3 1-1 3-2 0 0 1-2 1 0 1 3 4-1 1-1-1-1 1 0 2 4 4-1 5 2 3 3 2 0 3 2 1-1 1-2-1-1 3 0 2-1 0-2 2 1 2-2 1-3-2-2 0-1 4-2 2-3 0 0 3 3 1 1 4-2 0-1-1-1 1 0 1-5 2 1 4-1 3 1 2 3 6 6 6-1 2 2 2 0 9-2 1-2-2 0 2-1-1-3 0 0 3-2 1 0 2-3-2-1 2-6-2-1 1-3-1 1 2-2 2 3 4-1 1 1 8-2 2 0 2-1 0 1 2-2 2 1 3 3 2 1 2 5 10-1 0-1-1-1 2 0 3-2 5-7 1-1 3 0 4-2 1-1 0-1 1-4 0-2 2-1 0-3 4 2 3-2 0 2 6-2 1 2 3-1 2 2 0-5 1 7 4-2 2 1 5-2 0-1 1 4 1 4 3 0 1 1 3-2-1 0 2-1 0-1 1 2 7 2 3-11 4-2 2 1 2-1 1-3 1-3-1-4 1 0 2-3 0-3 2-1 0-1 1-2 1-1-1-2-1-2 2-2-1-2 1-4 1-6-5-5 1-3-1-2 2-4-2-4 1-2-2-6 1-4 3-3-1 0-2-3-3 0-2-1 0-1 2-1-3-3-10-3-1 0-3-2-3 0-3-1-1-4-2-2 3-1-1 0 1-3 0-1-1 0-3-2-1 2-2-2 0-4-3-6-1-3 2-2 4-1 0-2 7-3 3 0 4-1 2-5 2 1 3-1-4 0-2-2 0-1-2-1 3-2 1-7 1 0 2-2 2-3 0-3-4-1 0 2-10-1-2 2-6-1-1 2 0 0-6-2 0-3-2 0-3-2-4 2-6-1-2-3 0-1-1 1-4-1-2-1-5-3-3-5 1 1-4 2 1 0-2-2-5-1 0-2 2-2-2-2 1-4-3-3 2 0-2-2 1-1-2 1-1 1-3 1 1-1-3 4-7-3-2 0-4-2-2 0-3 1-1-2-5 0 1 0-2-3-1 2-1 4-4-2-21-4-7 1-2 2 0 5-2 1-3 5 1 1-4-2-2 1-3 3-1-1-2 2-3 3-1 3-3 1 0 1-3-3-2-2-9-5-3 1-2-3-1 0-2 0-4-3-4 1 0 2-3-1-2zM707 174l0 2-3 0zM667 179l0 1 0 1-3 0zM664 178l2-3 2 1zM632 186l-1 2-1-2 1-1zM712 141l1 1-1 2-9 3-2 2-2 0 2-3-1-5 3-3 7 1zM684 150l0 1-5-2zM698 138l1 2-1 2-3-3 2-2zM602 176l-1 5-5-2 1-1 0-3zM717 105l2 3-3 5-3 2-9 1-2-5 3 2 4-5 2 2 4-4 2 1zM673 133l1 1-2 2-2-6 3 2zM699 114l0 3 1 1 1 2-1 2-4 2-3-2-1-4-2 1 0 2 4 3 2 1 3-2 1 1-3 4-2 0 1-1-1 0-1 0-4 6-2-1 0 5-4 0-7-3 0-1 1-1-1 0-2-3 0-1 1 0-2-2 1-4 1 1 0-2 1-1 0 1 4 0 0 1 3 0 1 1 2-1-3-4 2-1-3-1 6 1 4-3zM700 94l0 1-2 2z"],["RU-KYA","Красноярский край","M466 194l4 1 4 5-1 1 3 5 5 0 2 2-2 3-4 1-1 7-2 2 0 5 0-5 2 0 1-4 1 1 1-1 0 1-1 5-3 4 2 2 0-4 2 1 2-2 0-7-1-2 4-6-1-3-2-1-1-3 0-3-3-2-2-3 2-5 0-2-1-1 1-1 0-1 2-2 0-1 11 2 5 0 2 1 3-1 4 0-6 4 0 2 3 5-1-2-2-3 0-2 6 0 2-4-1 1-1-3 1 0-1 0-1-3-2-1 0-1 1 1 0-2 1 0 2 2-1 0 1 0 0 1 0-1 1 0-2-2 1-1-4-2 2-2 2 4 0-2 1 0 2-2-1-1 1 1 1-1-3-1 1-1 3 1 6-4 1 1 1-2 4-1 2 1 0-1 9-1-2-1 0 1-1-2-1 1 1-2 1 0 0 1 2 0-1-1 2 0 0 1 1-1 4 0 1 1-2 2 3-1 0 2 3-2-1 1 3-1-1-1 2 0-1-1 3-1 0 1 1 0 2 0 0 2 0 3 1-4-4-5 5 0 2-1 0 2 5 0-5-2 1-2-1-1 0-2 7-9 3-1 4 2 1 0 2 2-2 0-1 2-4 2 6-1-1 2 4-1 2 1-2 3 0 2-1 0 0 1 5-1 0-3 7 0 3-1 4 3-1 2 1-2 2 1 0 1 1 1-1 2 2-1 0-1 1 0-2-1 1 0 2 5 1-2 0 1 0 5 0-2-5-2 2 2 1 2 1-2 2 2-2 7-2 2-1 3-1 0-4 3 0 2-2 1 1 0 0 1-3 3-3 5-3 1-1 4-3 1-1 4-2 3 1 0 2-3 3 1 2 0-4-1 0-3 2 0 6-1-1-1 4-2 0-1 1 0-1-1 2 1 4-4 1 1-2 3-1 0 3 4 0 3 0 2 3 2-1 2 5 3 2 9 3 2-1 3-1 0-3 3-3 1-2 3 1 2-3 1-1 3 2 2-1 4-5-1-1 3-5 2-2 0-1 2 4 7 2 21-4 4-2 1 3 1 0 2 0-1 2 5-1 1 0 3 2 2 0 4 3 2-4 7 1 3-1-1-1 5 0 1 2 0 0 1 3-1 0-1 4 3 2-1 2 2 1-1 1 2-3 1-1 2-5-1 1 2-1 5 1 1 0 1-2 0 0 3-1 1 3 5 2 1-3 5 1 3-3 3 0 3-6 4 1 2-2 2 0 2-1 1 2 6 1 1 4 0 1 6-3 0-2 2 2 3 1 1 2 4-4 4 1 2-3 1-2-2-2 1 0-2-2-1-2-1 0-3-3-1-3 2-1 2 1 4-2 3-3 2-1 2-3 2-1 3-1 0 1 5-2 2-2-2-3-8-2 0-2 4-3 1-8-1-4 10 2 1-1 2 2 1 0 5-2 0 0 3-2 2-1-1-3 4 1 6-2 1-1 3 1 2-2 5-3-1-4 4 8 9-1 1-1 1-2-2-1 2-3-1-3 2-1-1-4 0-1 1 1 1-2 5-3 0-5 8-7 5-3 0-14-3-2-4 2-4 7-5 0-2 2-1 2-3-3-2 0-4 1-3-1-6-3-3 1-2-1-2-2 1 0-2-2-2-4 1 0-1-3 1-2-5-2-2 7-5-2-6-3-3 0-2 2-1-1-2 2-3-2-1 6-6 2 0 0-3-8-4 0-6 4-5 3-1-1-4-5 0-1-6-2-1-1-2-2-2-13-2-1-1 3-5-2-7 10-4 0-1 3-1-1-2-6-4-1-6 9-8 1-3 1-3-1 0 0-2-2-1 2-1 2-3 3-1 1-3 0-7-1-1-2 0-1-2-4-1 3-5 0-2-1-2 1-1-1-2-3-1 0-3 1-2-1-4 2-3-4-9 1 0 1-3-2-6 4 1 1-3 1-2 0-3 3-1-1-3-1-3 1-1-2-1 1-2-1-2-1 2-3 0-1-1-4-2 0-4-2-2 0-2 3-2 0-1 1 1 4-3 3 0-1-1 1-2 1-5-2-2-2-4 1-3 4 1 0-2 1-1-2-3-2-2zM595 186l-4 2-2-2 2-3 4 1 0-2 2 0zM472 190l-1 1-3-3 4-3zM507 169l-1 1-1 0 1 1-2-1 1-1zM491 160l-1 2 0-1-1 0 0-1 1-1 0 1 0-2 1 0zM542 157l0 1-1-1-1 0 1 2-4-2 0-1zM592 149l2 0 1 2zM542 145l-1 2-3 0zM521 142l0 1-2 0 0-2zM576 132l-1 1-3 0zM569 127l-2 3-5 2-1 1 0-1-4 1-4 3-2 0 3-10 2 0-1-1 1-2 2 0-2-2 2-3 1 2 0-3 3 2-2 6 3-5 3 3 0 2 1-1 1 1zM493 106l-3 0-1-3zM536 111l0 1-2 1-3 0 1-1-3-1 1-1-1-2zM553 122l-2 3-5 0-2-2-3-1-1-1-2 0-1-2 0-3-1 0 0-1-2 2 0-2 5-3-1-1 2-2 0 1 1-1 6 0 1 1-2 4 2-2 1 0 0-2 2 0 2 3-1 6 0 1-2-1zM504 92l1 1-1 1-3-1 1-1zM532 96l-1 1-3-2zM547 102l0 1-1 0 0 5-7 1-3 1-4-2 2 0-1-2 3 0-5 0 3-1-2-1 3 0 1-3-2 0 1-1 7-4-1 0 2 0zM480 220l0 1-3 4z"],["RU-KHA","Хабаровский край","M850 454l-1 0 1-1 3-2-1-3-3 2-2-1-3 4-2-1-4 1-3-3-4 0-1-1-2 3-1-2-3 0 1 4-2 0-2 2-2-5-2 0 1-1-1-2-2 0 0-3-2-2-3 1-1 0 0-2-1-1-1 2-1-1 0-3-1-1 1-1-1-3 2-3 1 0-3-4 6-5 1-4 5-6-3-1-1-3 11-2 0-4-2 0-1-3 0-4-2-1 0-1-4-1-2 4-4 1-2 2 1 2-7 5-1 2-1-1-3 2 0-2-3-5-4 2-4 0 0-6 2-1-1-4 4-6-1-3 2-1-1-1 2-1-1-3 2-1-6-2-3 3-6 3-2-3-2-7 1-1 1 0 0-2 2 1-1-3 0-1-4-3-4-1 1-1 2 0-1-5 2-2-7-4 1-1 4 0-2 0 1-2-2-3 2-1-2-6 2 0-2-3 1-2 2-2 1 0 2-2 4 0 1-1 1 0 2-1 0-4 1-3 7-1 2-5 0-3 1-2 1 1 2-1-6-9-1-2-3-2-1-3 2-2-1-2 1 0 0-2 2-2-1-8 1-1-3-4 2-2-1-2 3 1 1-1 6 2 1-2 3 2 0-2 2-1 0-3 3 0 1 1 0-2 2 2 2-1 0-5 3-1 3-3 6 1 2 2 1 0 4 4-1 2 2 3-2 1 0 5 3 1 2-3 6 2 0-1 1 0 5 5-1 1-3 1 2 3-1 2-3 0 0-2-1 1-1 0-3 3-6 4-2 3-2 1-3 6 1 9-2 7 2 6-2 3 0 4-3 10 1 2-1 0 0 4 2 2-1 0-1 9-3 8 0 4-3 6 0 3 1 2 3-2 1 1 7-5 3 6 1 3 2 1 2-3-1-2-2 0 1-4 2-1 0 4-1 0 3 1 1-2 0 5-1 2 1 1 4-6 1-5 1 2 0 5 2-1-2-7-3-3 5-1 2-4 5 1 2 2 4 1 8 0 1 1 0 3-4 1 5 0 2 2 1 4 5 1-1 1 2 2-1 6 0 2 1 1-1 1 3 3 0 3 2 4 3 4 2 0 0 3 3 3 1 3 0 1 1 3 0 1 1-1 1 3 2 4-2 12 1 6-4 1-1-2-1 0 2-3-1-1-3 0 0-3-2 1-2-2-1 1-2 4-3 3 0 1 3 1 0 2 5-2 0 2 2 0-3 7-3 0 1 4-2 4-2 2-2 0-1 2-3-1-2 2-1-2-3 0-1 1-2 2-1 3 2 3-3 3-2-5 0-2-2-2 2-4 1-3-4-3 0-4zM823 364l0 3-2 2zM829 361l1 0 0 6-4-2-1 3 0-6 2-1 1 1z"],["RU-IRK","Иркутская область","M565 396l3-1 2-3 0-5 3-3 3 1-1 1 3 3 2 1 0 2 2-1 2 2 3-1-1-2 4-4-2-4-1-1-2-3 2-2 3 0-1-6-4 0-1-1-2-6 1-1 0-2 2-2-1-2 6-4 0-3 3-3-1-3 3-5-2-1-3-5 1-1 0-3 2 0 0-1-1-1 1-5-1-2 5 1 1-2 3 0-1-3-1 0 2-1 3 5 0 2-2-1-1 4 5-1 3 3 1 5 1 2-1 4 1 1 3 0 1 2-2 6 2 4 0 3 5 2 0 6-2 0 1 1-2 6 0 8-2 2 1 2 1 0 2 3 1 1 3 0 2-2 0-2 7-1 2-1 1-3 1 2 2 0 0 2 1 4-1-3 5-2 1-2 0-4 3-3 2-7 1 0 2-4 3-2 6 1 4 3 2 0-2 2 2 1 0 3 1 1 3 0 0-1 1 1 2-3 4 2 1 1 0 3 2 3 0 3 3 1 1 3-3 2-4-2-3 1-1 1 1 2-1 1 1 3-2 2 4 6 3-1-1 2 1 2 0 2-1 1-1-1-3 3-4 0-1 0-4-1 3-3-2-1-3 3-3 0-1 6-4 1-1 3-4-2-1 1-3 0-2-3-2 1-2 0-2 1-3-3-2 5-4 0-5-1-1 4-2 0-5 3-1 4 2 0 2 3 2 0-2 1-2 5 2 9-1 5 4 0-5 19-14 11-6 9-6 3 0 5-3 0-4 2 0-3-2-1-2 1-1-3 0-2-4-3-2-3-3 0-2 0-4-5-5-2-4-4-1-4-3 1 0 1-1 1-3 1-1 2-2-1 1-1-1-1-5 1-1-2-2 0 0-2-3 0-2-3-4-2-2 1-4-5 0-1-3-3 1-2 1 0 2-2 3 1 2-5-1-2 1-3 2-1-1-6 3-4 1 1 2-2 0-3 2 0 0-5-2-1 1-2-2-1 4-10 8 1 3-1 2-4 2 0 3 8 2 2 2-2-1-5 1 0 1-3 3-2z"],["RU-CHU","Чукотский АО","M917 27l1-1 0 3-2-1zM851 48l1-1 0-1 2 0 2-2 2-1-1 1 2 0 2-2 2 1 0-2-4 2 5-3 0 1 1 0 0-2 1 0 3-2 0 1 1-1 1-2-2 2 3-3 1 2 0 1 1 0 2-2-3 0-1-1 3-2 3 0 1 2 0-2-1 0 3-1 3 2 4 0 1 1 2-2 3 1-2-2 1-1 3 1-3-2-2 2-1-2-4-1-2 3 1-5 1-1 0-2 0 1 1 0 2 1 0-1-1 1-1-1 2-2 0-2-2 3 2-6 4-1 6-4 1 1 0-2 1 0 0 1 1 0 1-3 1 0-1 2 2 4 4 0-5 4 4-2 2 1-1 1-1 4 0-1-1 2-1 0-2 3 3-2 1 0 0-1 3 1-1 3 2-3 2 0 2 7 0-2 1 0 1 2 0-2 1 1 1-2 2-1 0 2-2 1 0 1 1-1 2 0 0 2-1 2-2-2-2 1 3 0 0 2-1 2-4 0-2 2-2-1 1 1-1 1 1 1 0 2-1 0-3 2-2-2-3 0-5 5 1 3-2 5-3-1 0 1-5 0 1-1-4-3 2 3-2 1-2 0 1 0-1 1 3 0 0 2-1 0 4 2 5-1 4 4 0 2zM819 88l2 3 0 1-6 3-1-3zM819 36l0-4 2-2 6-3 1 3-1 7-1 2zM803 117l4-5-1-2 5-2 2-3 4-4-1-6 4 0 3 2 5-3 4 1 1-4 2 0-2 0 0-2 1 1-2-1 0-3-7-1-2 2 0-3-5-2 7-8 3-1 0-1-1 1-1-1 3-2 3-8 0 1 2-1-1-1-1 1 0-2 2 1 2-2 7-7 2-1-2 1 2 1 1-3 5-2-3 2 2-1 1-1 49 19 2 4 1 6-1-1 0 3-2 2-3 0-3 2-1 3 1-1 0-2 4-1 0 1-2 3 0 1-3 1 1 3-1 7 2-7-1-3 3 0 2 2-2-2 3-1-2-4 1-1 3 2 3-1 2-2-2-1 6 0-1 0 1 1 1-1-1 0 5 1-1 1 1-1-1 1 1 2 1-2 2 1 0-1-3-1 4 0-1 1 1 0 3-2 2 2 4-1 2 2 0 2 3 1-6 4-2 5-3-3 1 2-3 1 3 1 2-1-1 3 2 4 0 7-1-1 1 1 1 4-2 0 2 0 0 2-4-1 0 1-5-2-2 2 0 6-4 3 1 4-2 1 0 3-2 3-4 0-1-1 0 1-6 1-1 2-3 1-3-10-4 0-2 2-5-1-3 4-4 0-1 3-2 3-1 1-2 0-2 1-1 0-1 1 2 2-5 2 0 1-2 2 0 2 1 2-1 1-5 3-2-1-3 1-3 3-5-1-7 3-4-5-5 2-2-6-2-1-6 1-4-1-1-2 1-3-2 0-1-3 3-6 0-1 3-5 0-2 4-4-2-3-3-1 0-1-2 0-2-3-3 0zM826 39l1 2-1 4-3-1-2-2-2-6z"],["RU-YAN","Ямало-Ненецкий АО","M400 251l-2 0 0-4-1-1 1 1 0 1 1-1 2 2zM395 207l6 9-1 2 2 6-1 3 3-1 5-5 0-1 1 0-2-1-1-1 0-5 2-3-1 0-2-4-2 2 0-1 3-5 1 0 0 1 1-1 0-2 5-6-1-1-2 0 3-3-1 0 0-1 2-2 8-1 9-11 3-3 1 1-1 1 7 3 2 1-1 1 1 0 2 2-2 5-5 7-4 1 2 6-1 4-2 5-3 1-1 6-2 2-3 9 2 7-4 3-2 6-3 0-3 4-2-1 0 2-1 0-2 2-2-1 0 1-1 3-1-1-2 1-2 0-1-2 3-1-2 0-1-3-2 0-3-2 0 4 2 3 2 2 5 3 3 2 1 0 1-2 2-1 2 0 6-2 2-4 6-3 2-6 0-4 3-4 10 1-1 3 2 4-2 2 1 1-2 5-1 1 1 4 7 2 0-2-2 1 0-2-1 1-2-2 0-1-2 0 2-5 4-1-1-3 1-6-5-6-3-2-4 1-1-1-2 0-1-2 2-2 0-5 3-5 4-3 1-2 0-9-1-3 4-4 7-1 3-6 0-3 1-1 1 2 0 1-1 0 1 2-1 4-4 3 0 6-2 2 2 3 3 1 0 2 1-1 2 0 2 5 3 1 1-1-3 0 1-1-1-2 0-2-1 0 1-1-3 0-3-5 0-5 4-1 2 4 2 0 1-1 0-2-3-1 1-1 1 1 3-2 1 0 1 4 4 4-1 4-4-1-1 3 2 4 2 2-1 8-3 0-4 3-1-1 0 1-3 2 0 2 2 2 0 4 4 2 1 1 3 0 1-2 1 2-1 2 2 1-1 1 1 3 1 3-3 1 0 3-1 2-1 3-4-1 2 6-1 3-1 0 4 9-2 3 1 4-1 2 0 3 3 1 1 2-1 1 1 2 0 2-3 5 4 1 1 2 2 0 1 1 0 7-1 3-3 1-2 3-2 1 2 1 0 2 1 0-1 3-1 3-9 8-2-6-4 1-2-5-3-1-3 1-2-3 0-4-3-1-5 3-1 2-6-2-5 1-4-6 0-3-1-1-3 0-2-3-8-2 0-2-5-3 0-3-4 1-2-2-2 1-2-1 2-5 0-1-3-2 0-5 2-1-1-3-2-1-4-4-1 0-1 2-2-2-5 2-4-5 3-3-1-1-7-4-2 1-2-2-2 1-5-2 0-4-2-1-1-2 3-1 0-2 4-4-1-2 0-5 5 0 2-2 2-1 1 0 2-2 11 0 2-3 6-2 1-1-2 0 1-1 2 0 1-3-3-2 0-1 2-3 3-2 1-4-3-3 1-2zM466 191l0 1-3 2-4-2 5-3zM455 179l1 1-1 0-1 2-2-3 1-1zM445 173l-1 2-1-2-6-1 2-4 3 0 2 1-2 2 1 1 1-1zM461 176l-2 1 1-2 2 0z"],["RU-KHM","Ханты-Мансийский АО — Югра","M316 275l0-3 5-4 0-3 2-2 0-2 8-9 3-1 0-2 1-3 4-3 3-2 2 1 0 3 12-5 0 5 1 2-4 4 0 2-3 2 2 2 1 0 1 1-1 3 9 3 2-1 7 4 1 1-3 3 4 5 5-2 2 2 1-2 1 0 4 4 2 1 1 3-2 1 0 5 3 2 0 1-2 5 2 1 2-1 2 2 4-1 0 3 5 3 0 2 8 2 2 3 3 0 1 1 0 3 4 6 5-1 6 2 1-2 5-3 3 1 0 4 2 3 3-1 3 1 2 5 4-1 1 3 1 1 1 8 6 4 1 2-3 1 0 1-10 4-2 0-2-4-2 0-8 5-2-3-4-1 0-1-2-2-4 1-5-1 0-3-9-1-4-4-2 4-3 2 1 1-2 2-3 7-3-1-2 1-3 2-1 3-5 3-2-2-4-2-3-3-3-1 0-4-2-1-1-7-3-6-2 0-3-2-6-5-2 1 1 2-6 0-3 3-4-1-6 1-2-1-1 3-3 0-4-4 1-10-6-5 3-9-1-2 2-9 1-1 0-4-4-10-5-4 1-3z"],["RU-MAG","Магаданская область","M879 250l-1 1 1 2-4 1 0 3-3 4-4-1 5-5 0-2-3 2-5-2-2 3 1 1 0 1-2 1 1-2-9 4-1 3 3 1-2 1-1 0 0 1 1 1 2-1 1 1-3 2-2-1-1 1-1 2 1 1-2 1 0 1-4 1 1-1-4-5-2 0 0 1-6-2-2 3-4-1 1-5 2-2-2-2 1-2-4-4-1 0-4-3-4 0-1 0-1 2-1 1-4 1 1-4-2-2 1-2-6-6-3-6-2-2 2-3-1-4 5-2 0-1 1-1 1 1 2 0-1-4-3-1 0-3 3 0 2-2 1-4 2 0 3 2 2-1-1-2 2-2 1 0 0-2 1-3 2 1-1-5-3-2-2-3 1-5-4-4 0-2 1-1 1 1 1-1-3-4 0-1 2-1 0-1 2 0 1-3 3-1 0-2 4 0 1-1-1-3 3-3-2-1 0-2 4-1 3 5 7-3 5 1 3-3 3-1 2 1 5-3 1-1-1-1 1-1 2 2 3 0 1 3-1 2 3 1 1 2 4 2 0 2 2 1 0 3 2 1 4-1 4 4-1 4 3-1 1 1 0 1 3 1 3 15 1 2-2 1 1 3-3-2-1-3-1 4-1-2-2-1-1 1 1-2-2-1 0-2-4-4 0 6-2-1 1 1-3 0-1 1 1 1-3 3 0 2-3 2 1 2-1 4 3 3 0 6 2 2-1 8 2 6-1-1 0 1 2 1-1 1 3 2-1 0 2 3 0-1 0-1 2 0-2-1 3-2 3 0 1 2-2 2 1 0-3 1 1 2-1 2-3 0 0-1 0 1-2 1 1 2z"],["RU-KAM","Камчатский край","M985 209l1 1-3 0-6 0-2 1 0-2 2-2 2 2zM930 190l0 1-1 3 0 3 2 4-2-1 0-1-3-5-1 1 1-7zM928 115l-1 2 1 3-2 0 2 2 1 3-1 1 0 1 2 0-1 1 1 1-1 2 1-1 0 2 2-1-1 1-1 1 2 0 1 1-2 0 2 1-1 3 1 0 0 1-1 0 2 2-1 3 1 1-1 1 2 0 3 5-3 1-1-1 0-1-7 2 0 1-4 8 0 1-1 2 1 1-2 1 2 0 3 8-1 1-1 0-6-6 0 2 0 1 0-2 1 5-1 1 1 2-1 0 0 1 2 0 1 4-5-1 0 3 2 1-1 0-1-1-3 2 2 0 0 3 2 2 0 2 4 1-1 2 3 0 0 1-2-1 0 2 2 0 0 1-1 0 2 5 5 7 2 1 3-1 0 1 0-1-2-2 1-1 5-2 2 6 6 5 3-3 6 4 1 3-5 2 0-6-1 0 1 2-2 1 0 2 2 0 0 5 4 6 4 2 5 1 1 1 1 4-1 3-2 0-2 3 1 7 4 6 1 0 2 1-1 1 5 1-2 1-1-1-1 6 0 5-3-1 0 1 1 1 1-1 1 2 2 1-1 0 2 1 0 2 1-1 3 5 2 6-1 3 1 2 1 9-2-2-4-1-9-7-4-2 1 0 0-1-2 0-4-2-27-18-11-14-2-8 1 0-2-4-5-3 0-2 2 0 1-2-2-3 3-3 1 0-1 0-1-9 1 0-1 0-2-6-2-2 0-5-2-3 1-2-2-11-2-2 0-8 1-2 1 1-1-2 1-2-3 1-2-6-2 1-2-2 1-2-7-5 0-3 4-3-2 0 2-3-3 3-4 2-3 6 1 2 2 0 0 2 2 1 3 3 2-1 1 3-3-1 0 2 1 0-2 0-3-1 0-1-1-1-3 1 1-4-4-4-5 1-1-1 0-3-2-1 0-2-4-2-1-2-3-1 1-2-1-3-3 0-2-2-1 0 0-2 2-2 0-1 5-2-2-2 1-1 1 0 2-1 2 0 1-1 2-3 1-3 4 0 3-4 5 1 2-2 4 0 3 10 3-1 1-2 6-1 0-1 1 1 4 0 2-3 0-3 2-1-1-4 4-3 0-6 2-2 5 2 0-1z"],["RU-ZAB","Забайкальский край","M677 494l-2 0-5 4-3 4 0 3-2 1-3 0-4 3-6 1-5 4-3-1-1 2-8-1-7 1-6-4 0-4-2 0 0-2 2-3 5-3-5-3 1-1 0-3 2-1-2-2 2-3 3 0 1-1 3 2 5-5 5 1 3-4 4-3 3-5 3 0 0-2 8-3 4-4 1-4 0-1-2 0 0-2-2 0-1-1-1-4 8-7 4-7 7-3 1-4-1-2-5-5-3 1-3-10-2-1 0-2-3-3 1-4 4 1 1 0 4 0 3-3 1 1 1-1 0-2-1-2 1-2-3 1-4-6 2-2-1-3 1-1-1-2 1-1 3-1 4 2 3-1 3 8 2-1 0 2 3 3 0 2 3 1-1 2 1 1 0 1 2 1 2 0 3 2-3 2 1 3 3 0 2-3 3-1 3 7 2-3 2 1 2 7-1 4 2-2 1 3 2 1-1 2-2 0 2 3-1 1 3 3 3 4-9 5-4 9 1 2 3-1 3 0 0 3 2 2 0 3-4 5-1 13-2 6 3 0-1 4-4 2-6 8-6 0-9-3-3 3-3 0-7-3z"],["RU-KO","Коми","M316 273l-3 3-3 1-12-9-2 0-3 2-2-2-2 1-2-2-3 2-5-6-1 1-2-2 1-2-2-3-1 2-2-2-1 1-2-3-3 3 1 4-2 2-1-2-6 1-1-3-3 1-5-3-6 5-1-1 1-2-1-3 2-2-2-3 4-5 3 0-1-2 4-5 2-1 5 2 5-3-1-3 12-8-2-4-2 0-1-1-5 4-2-3-2 1-1-1 5-8 3 1 2-2 0-4 2-2 1-2-2-6 1-4 2 0 4 3 6 6-1 2 1 1 2-1 1 1 2-1 2 2 1 0 3 3 3-2-1-2 2-6-3-2 8-8 16 2 2-1 4 0 5 7 25 19 8 5 8-1 3-3 5 0 1-2 4 0 1-2 5 2-4 4 0 1 3 2-1 3-2 0-1 1 2 0-1 1-6 2-2 3-11 0-2 2-1 0-2 1-2 2-5-1-6 3-1 1-5 2 0-3-1-1-5 2-3 3-1 3 0 2-3 1-8 9 0 2-2 2 0 3-5 4z"],["RU-ARK","Архангельская область","M237 157l1 6 5 1 3-3 0-2-2-1 1-6 2-2 2 1 2-2 1 2 0 6 1 2-1 1-1-2-1 1 2 1 1 0 1 7 2 1-1-1 1 0 1 4 2-2 4-8 2-2 8 1 5 2 6-1 0 3-1 0 3 3 0 3-3 0 0 1 1-1 2 1-2 4 6-5 4 17 3 3 4-2 3 4-8 8 3 2-2 6 1 2-3 2-3-3-1 0-2-2-2 1-1-1-2 1-1-1 1-2-6-6-4-3-2 0-1 4 2 6-1 2-2 2 0 4-2 2-3-1-5 8 1 1 2-1 2 3 5-4 1 1 2 0 2 4-12 8 1 3-5 3-5-2-2 1-2-2 1-1-1-2-2-2-3 1 0-4-2-1-1-2 1-2-1-2-4 2-4-5 1-2-2-1-4 1-1-2-1 0 0-3-2 0-2-3 1-1-1 0-2-2-2 1-1-1 0-3-2 0 1-2-4-1 0-2-2-2-1 0 1-2-2-1 1-3-1-1 2-2 0-1 1-2 4-3 4-2 2-3-1-1 3-1 2-2-2-5 1-4 3-1 3-6 2 2zM365 143l3-2 2 0 1 2 2-2 0 1 1-1 1 1 0-2 2 0-1-1 1 0 1 1-2-3 2-1 3 2 0-1 1 0 0-2 1-1 4 2 3 0 3 6 0 1-3-1 2 2-1 0-3-1 2 1-1 2-2-2 0 3-1-1-1 1-1-1 0 2-1-1 1 1-2 3-3 2 0 1-3 8 1 10-1-1-1 1-1-2 1 3-2-3 0-2-1 0 0 3-2-4 0 2-1-4 0 2-1-1-1 1 0-5-1 3 0-3-3-2 0-2 1 2 2-4 1 2 0-1 2 1-1-1 1 0-2 0 0-2 3-1-3 0 1-2 1 0-3 0 1-4-1 2 0-2-1 1-2-1zM406 128l-1-1 1-1-2-2 4 1-1-1 1-1-2 0 0-2 2 0 0 2 4-2 2 2 0-2 3 0 0-1 6 0 3 1 0-1 1 0 1 1-2 0 1 1 2 0 0-1 1-1 4 2-1 1 2 0 0 1 3 0 3 1 3-1 2 1 1-2 6 0 2 1 1 2-2 4-3 2-13 0-5-1 0-1-1 1-7 0-1 1 0-2-4 2 0-1-1 1-2-1 2 2-2 0 0 1-2-2 0 2-1 1-1-3-2 3-2-3-1 5-1 0 0-1 0 1-1 0 0-1-2 2 0-4-1 2-1-1 1 3-2 2 0-2-2-3 2 3-1 2-1 1-1-3 0 3-3 1 0-1-1 2-1-2 0-2-1 1-2-4-3 0 0-1 2 0 0-1 5 0-3-1-1 0-1-3 5 0 0-1 3 0 1 3-1-4 2 1 0-1 1-1 3 2-2-2 1-2zM366 154l-3 2 1-6 2 1zM435 66l-3-3 3 1zM449 67l0-1 1 0 1 1 0 2zM431 53l-2-1 1-1-1-1-1-2 7 3 1 3-1 2 0-3-2 0zM463 75l-1 2-4 0-1-2-2 0 0-1 3-3 1 2 3 0zM454 70l0-1 1 0 2 1-1 1zM450 66l-2-1-1-2 2 1zM441 60l-2 0-3-2-1 1-2-1-1 0 0 2-1-1-1 0-1-1 2-1-3-1 0-1 2 0 2 2-1-2 1 1 1 0-2-2 3 1 1 2 3-1-1 0 0-1 3 1-1 0 2 1 0 1-2 0 2 1zM454 67l-1-4 3 5zM449 62l1-1 1 2 1 1 2 5-2 0zM457 62l-1-1 1 0 2 1 1 2zM469 67l-1 0 2 0 1 2-1 0zM461 61l-1 0 1-1 3 2-1 0zM451 78l0-1 2 2-1 1zM445 72l2-2 2 2-2 2zM439 66l0-1 2 0 1 2-1 1zM449 75l1-5 4 5-3-1 0 2-1-1-1 1zM460 70l4 2-3 0-1-2zM465 75l3 1 2-2 1 3 0 1-4 1-3-1 0-3zM452 62l1-1 2 2 0-2 2 3-3 0zM257 170l-1-3 2 1z"],["RU-AMU","Амурская область","M736 430l-1 0-9 5-3-4-3-3 1-1-2-3 2 0 1-2-2-1-1-3-2 2 1-4-2-7-2-1-2 3-3-7-7 5-2-4 3-2-3-2-2 0-2-1 0-1-1-1 3-4 2-1 6-1 2 2 4-1 4 2 2-2 3 1 5-1 6 5 4-1 2-1 2 1 2-2 2 1 1 1 2-1 1-1 1 0 3-2 3 0 0-2 4-1 3 1 3-1 1-1-1-2 4-3 7-3 3 0 9-6 2 2 3 0-2 1 1 3-2 1 1 1-2 1 1 3-4 6 1 4-2 1 0 6 4 0 4-2 3 5 0 2 3-2 1 1 1-2 7-5-1-2 2-2 4-1 2-4 4 1 0 1 2 1 0 4 1 3 2 0 0 4-6 2-5 0 1 3 2 1 0 1-3 3-1 4-1 0 1 1-1 1-6 5 3 4-1 0-2 3 1 3-1 1 1 1 0 3 1 1 1-2 1 1 0 2 1 0 3-1 2 2 0 3 2 0 1 2-1 1 2 0 1 3 0 2-2 1 1 4-3 3-3 1-3 0-6-3-1 1-2 1-3 0 0-2-2 0-4 3-3 0-3-1-1-5-3-1-3-5-4-2-1-4-1 1 0-1-7-6 0-2-2 0 1-2-2-1-3-1-1-3-2-1-1 1 0-1-1-1-5 0-1 0 0 2-10-2-2-1z"],["RU-BU","Бурятия","M553 487l-8-4-2-3-1 0 0-2 2-3 0-4 3 1 1-3 3-1 1-1 0-1 3-1 1 4 4 4 5 2 4 5 2 0 3 0 2 3 4 3 0 2 1 3 2-1 2 1 0 3 4-2 3 0 0-5 6-3 6-9 14-11 5-19-4 0 1-5-2-9 2-5 2-1-2 0-2-3-2 0 1-4 5-3 2 0 1-4 5 1 4 0 2-5 3 3 2-1 2 0 2-1 2 3 3 0 1-1 4 2 1-3 4-1 1-6 4-1 1-2 2 0 1 1-3 4-1 4 2 0 1 2 0 2 2 1 3 10 3-1 5 5 1 2-1 4-7 3-4 7-8 7 1 4 1 1 2 0 0 2 2 0 0 1-1 4-4 4-8 3 0 2-3 0-3 5-4 3-3 4-5-1-5 5-3-2-1 1-3 0-2 3 2 2-2 1 0 3-1 1 5 3-5 3-2 3 0 2-5 0-5-4-3 1-3-1-5-1-8 3-2 2-7 0-1-1-3 0-5-3-2-11-3-1-4 0-7-4z"],["RU-TOM","Томская область","M448 348l2 4 2 0 2 6 0 1-3 5 1 1 13 2 2 2 1 2 2 1 1 6 5 0 1 4-3 1-4 5 0 4 0 2 5 2 3 1 0 4-2 0-5 6 1 1-2 3-1 0-5 3-1-1-3-2-1 2-3-2-2 1-1-1-2 1-4 2 1 1-4-1-1 1-1 0-5 1 0-1-2 0-4 4-1-1-2-1 2-1 0-3-1-1 1-1-1 0 2-3-1-2-2 0-1 2-9-1-2-4-6-1-3-8-7-5-15-7-2-6 1-4-2-4 1-1 0-1 2-1-1-2 6-4 1-3 5-3 3 1 3-7 2-2-1-1 3-2 2-4 4 4 9 1 0 3 5 1 4-1 2 2 0 1 4 1 2 3 8-5z"],["RU-SVE","Свердловская область","M259 331l-1-1 1-3 3-3 0-3 4 1 2 0 1 1 3-6 3-1 1 1 0 2 3-1 1-1 0-3 1-1 7-1 2-2-2-2 4-4-2-7 5-3 2 1 7-6 4-4 1-4 2-2 3-4 2-2 2 3-1 3 5 4 4 10 0 4-1 1-2 9 1 2-3 8 0 2 6 4-1 10 1 2-2 8-6 0 0-1-5 1 1 1-3 2 0 2-2 4 2 0-1 1-1 1-2-2-3-1-3 3-4-5-1 1-2-2-3-1 0-1-5 2-1 1-1-3-3-3-1 2-2-1-6-5-3-4-4 2-1-3-2 1-1-2z"],["RU-NVS","Новосибирская область","M374 423l3-4-4 1-2-1 0 1-4 1 3-7-1-3 0-1-1-1 1-1-1-5 3-1-1-2 1 0-1-2 2 1 0-2 5-2 4 1-1-2 1-2-2-1 4-2 2-7 15 7 7 5 3 8 6 1 2 4 9 1 1-2 2 0 1 2-2 3 1 0-1 1 1 1 0 3-2 1 3 2 4-4 4 1-1 4 1 3-1 1 1 1-1 5 1 2-1 2 0 3-3 1-2 2-2-1-3 1-3-1-1 2-1-2-1 0-4 3-3 4-2-3 1-1-3-1-1-2 2-1-3 0 0-2-2-2-1-4-1 2-3 1-3-1-5 4-7-2-1 2-2 0-1-1 0-1-2 0 0 1-3 1-6-11 0-3z"],["RU-NEN","Ненецкий АО","M290 170l3-1 1-1 2-1 1-2-1-3 1-1 5-2 3-3 2 0-1-1 3-2 0-6 1 3 5 6 0 7-3 4-5-4-5 1 0 5-2 4 3 2-2 1 5 2 0 1 7-4 1-2 4 2 1 2 0-2 1-3 1 3 5 1 6 0 1 1 6 1-1 1 1 1-2 0 1 1 2 0 0-2 1 0-1 0 0-1 10 2 1 1-4-2 1 2-3 1-1 4-3-2-1 1 3 3 1-1 0 1 1 0 1 3 2-2 3-1 3 1 4 5 5-1 2 0-1 2 1-2 4 2-1 0 0 3-2 1-2 2 2 2 2 0 1-3 3 1 4 0 1-3-1-1 1-6 1-1 2 1 3-1 8 8 3 5 1 3-2 2 2-1-4 1-1 2 3 3-1 4-1 1-5-2-1 2-4 0-1 2-6 1-2 2-9 0-7-4-25-19-5-7-4 0-2 1-16-2-3-4-5 1-2-2zM338 166l-2 1 1-1-4 1-3-1-2-1 0-3 4-3 4-1 1 1zM381 189l-2 1-3-2 1-2-1-2-1 1 0-3 1-3 1 1 0-2 3 0 0 4 1 5z"],["RU-ALT","Алтайский край","M382 457l-4-21 3-1 0-1 2 0 0 1 1 1 2 0 1-2 6 2 6-4 3 1 3-1 1-2 1 4 2 2 0 2 3 0-2 1 1 2 3 1-1 1 2 3 3-4 4-3 1 0 1 2 1-2 3 1 3-1 1 2 3-3 4-1 1 5 1-1 4 5 2 6 3 1-1 3-2 0 3 3-2 3 1 3-2-1-2 2-1 2 1 1 0 2-3 0-1 1-3-2-3 5-2 0-1 1-10 2-2 2-1-1 0 1 4 2 0 2-1 2-4 0-1-4-4-3-2 0-1 1-2-1-3 2-6-2-2 0 0-3-3-1 2-3-3-2-3 0-1 3-3 1-1 0 0 1z"],["RU-KR","Карелия","M245 107l1-2 6 9-2 4 1 2 3 0 2 2-1 0 1 3 0 1-3-1 2 4 0 3-3 5 0-2-4 2-2-1-3 5-1 0 0 2-2 0 1 1-1 0-1 1-1-1-1 5 1 1 1-1 0 2-2 5 0 1-4 2-2-2-3 6-2 0-2 3 0 5 2 2-3 2-2 1 1 1-2 3-6 3-4-6-2 0-6-3 1-2-2-3-3-1 0-1-2-4-2 1 1 2-2 0 0-2-4 0-3-1-4-21 1-3 20 3 6-1 2-4 3-10 6 0 1-1 1-3 4-3 0-1 2-3 2 1 1-1-1-1 5-1 0-1 2 1zM247 146l-2 0 2-2 1 1z"],["RU-TY","Тыва","M544 482l-2 4-3 1-1 4-1 0-3 6 2 5 2 1 0 4-2 3-4 1-3 3-2-3-4 1-4-3-1 1-1-1-3 2-4-1-1-2-3 0-2-3 0-4-10-2-1-2-1 0-2 1-2-3-2 2-3 0-3 3-4 0-3 2-2 0-4 1-1 1-3 1 0-4-2-1 1 0 1-3 1 1 2-1-5-8 0-5-2-2 4-1 1 1 4 1 2-2 1 0 0-3 1-2 2-1 3 2 0 3 6 1 5 2 6 0 7-5 5-8 3 0 2-5-1-1 5-1 1 1 3-2 3 1 1-2 2 2 3-3 4 2 2 3 3 0 0 2 2 0 0 2 6-1 1 1-1 1 2 1 0 1-3-1 0 4-2 3 0 2 1 0z"],["RU-PRI","Приморский край","M859 480l-2-4 4-3-2-3 2-4 4-2 1 0 1 2 2-2 3 1 1-2 3 0 2-3 1-3-1-4 3 0 3-7-2 0 0-2-5 2 0-2-3-1 0-1 3-3 2-5 1 0 2 2 2-1 0 3 3 0 1 1-2 3 1 0 1 2 4-1-1 6 2 12-4 24 1 5-2 3-1 6 1 3-1 1 1 3-7 13-5 6-2 1-1-2-1 2-1-2-2 2-2 0 0 1-2-5-3 4-1 0 1-3-2 1-1 5-1 1 1 1-1 2 1 3-2-1-1 2-1 0 1-1-2 1 1-1-2 1 3 1 0 3-3-2 0-1-3 0 2-2 4-4-1-6-2-1-3-7-7-8 3-3 2-7 1 1 10-2 1-2-2-4 2-3-2-3 1-2-1-2z"],["RU-PER","Пермский край","M245 317l-1-5-2 2 0-5 1 0-2-1 2-2 0 2 3-2 2 0 0-1 2-2-1-1 2-1-1-2 2-1 2-3 1-4 1 0 2-4 2-1 1-2 2-2-2-2 0-3 9-5 0-3-5-5 2-2-1-4 3-3 2 3 1-1 2 2 1-2 2 3-1 2 2 2 1-1 5 6 3-2 2 2 2-1 2 2 3-2 2 0 11 8 4 0-9 13-7 6-2-1-5 3 2 7-4 4 2 2-2 2-8 2-1 4-3 1 0-2-1-1-5 3-1 4-1-1-2 0-4-1 0 3-3 3-3 1-2-1 0-4-3-1 1-3-4-1z"],["RU-TYU","Тюменская область","M327 385l-1-2-1 2-2-3-1-3 1-2-2 0-3-3 0-3-3-2 0-1-2 0-1-2-2 0 0-4-3-3 1 0-1-3 2-2 1 0 2-2-2 0 2-4 0-2 3-2-1-1 5-1 0 1 6 0 2-8 3 2 2 0 2-3 2 1 6-1 4 1 3-3 6 0 0-3 2 1 0 1 4 2 1 1 3 2 2-1 3 7 1 7 2 1 0 4 11 7 1 1-9 4-7-3-2 1-5-2 0-2-5-2 2-3-2-3-6 6-1 5-2 2 1 3 1-2 2 1-1 1 2 5 0 2-3 1-2-1-1 2-2 0 0 1-1 1-2 4-3 0 2 1-2 1 0 2-2 1-2 3-2 0-2-4-2-2z"],["RU-VLG","Вологодская область","M214 183l-5 7 1 1-1 3 2 1-1 2 1 0 2 2 0 2 4 2 2 5 2-1 2 2 1 0-1 1 2 3 2 1 0 2 1 0 1 2 4-1 2 1-1 2 4 5 4-2 1 2-1 2 1 2 2 1 1 5-3 2-1-1-3 2-3-2-1 2 1 1 2 2-3 2 0 2-1 1-3-3-3 2-2-1-2 0-4-4-1 0-3-3-1-4-2-1 1-1-1 0-1-2-2 0 0-3-2-1 1-2-3 2-5-3-3 2-3 0-3-4 1-6-1-3-1-1-3 2-3-5-2 0-1-1-2 1 2-6-1-2-5 1-1-2 2-2-1-2 1-1-2-2-1 0 0-1 2-1-1-3 3-1 3 3 1-1 0-1 1 1 2-1 1 0-1-1 3-2 0-3 5-2 3-3 3 1 3-1 1-1 5 3 2 0 2 1 0 3z"],["RU-BA","Башкортостан","M259 327l-1 4 4 2 1 2 2-1 1 3 2-1 1 2-3 3 0 1-2 2 2 0 1 2-4-1-3 1 0-1-1 0-1 1-1 0 0 2-1 0-2-2 1-2-4 2 2-3 2 0-4-5-3 2-3 3 2 3 0 5 4 0 1 2 4 0 1 1 5-1 1 3-4 2-3 4-2-2-3 1-2-1-6 8 0 3-1-1-4 4-1 5-3-1-1 2-3 2-3-1-2-4-1 1-5 0-1-4 0 2-1-1 1-1-1-2 2 0 1-3 0-2-3 0 3-1 3-3-2 0 0-2-4 2-2-2 2-2-1-2 0-1 1 1 1-2-2-1 2-5-3-6 0-6 4-8 6-4-1-1 0-4 3 2 7-2 1 0-1-3 1 0-1-2 7-1 3-2 1 5 3 1 4 1-1 3 3 1 0 5z"],["RU-MUR","Мурманская область","M271 86l4 2 3-1 3 2 3-1 0 4 3-2 1 2-2 1 2 0 0 1 2-1 0 2 2-2 0 6-2 0-1-3 1-1-3 1 2 1-1 1-2 0 2 0 1 2-2 0 2 1-3 0 2 0 2 2-3 0 1 1-1 0 0 1-3-1-1 0 1 0 3 1 2-1 2 3 0 4 1 0 1 0 0 14-2 6 0 2 1-2 0 7 0 1 1-1-2 6 1 0 0 2-4 4-1 3-4 2-9-1-7-4-6-16 0-5-2-1 1-1 1 1-1-2 1-1-2 0 1-3-1 1 0-1 1-4 1 0 0-4-2-2 1 2-1 2-2 1 0 5-3-3-3 1-1-2 2-4-6-10 4-3 11-1 2-5 0-4 4-3 4 0z"],["RU-OMS","Омская область","M337 399l-1-1 2-7-2-1 1-2 2-1 0-2 2-1-2-1 3 0 2-2 0-2 1-1 0-1 2 0 1-2 2 1 3-1-2-7 1-1-2-1-1 2-1-3 2-2 1-5 6-6 2 3-2 3 5 2 0 2 5 2 2-1 7 3 8-3 1 2-2 1 0 1-1 1 2 4-1 3 2 7-2 7-4 2 2 1-1 2 1 2-4-1-5 2 0 2-2-1 1 2-1 0 1 2-3 1 1 5-1 1 1 1 1 5-2 0-1 6-3-1 0 1-4 2-2-1-2 1-1-1-1 3-1-2-2-2-2 0-3 1 0-3 3-2 2 1 1-2-3 0-2-1 0-3-3-1-1 1 1 2-3-1 1-2 1 0-1-5-1 4-2-3-2 1-2-2-1 1 0-3 1 0 1-3 2-1z"],["RU-ORE","Оренбургская область","M242 387l-1 2 2 2-1 1 3 4 0 1 3 3 0 3-2 0-4 4-6-2-2-2-1-3-4 2-2-1 0-1 1 0-1-1-3-3-1-2 1-3 0-3-2 0-2-2-2 2-3-1 0-4-3-2-1 1-1-2-2 1-1-1-2 1-4 0-3-11-2 1 1 1-2 3-2 0 0-2 2-2-1-1 1-5-2-2 1-2 0-2-6-4 1-5-2 0-1-1-3 1 0-2-3-1 1-1 1 0-2-4 7 0 6-5 1 1 2-2 4 0 0-1 3-2 0-2 8-3-1-2 1-1 0-1 3 1 1 3 2 0-1 1-1 0-1 2 1 1 0 1 1 0-1 4 0 6 3 6-2 5 2 1-1 2-1-1 0 1 1 2-2 2 2 2 4-2 0 2 2 0-3 3-2 0 0 2 2-1 0 2-1 3-2 0 1 2-1 2 1 0 0-2 1 1 0 3 5 0 1-1 2 4 3 1 3-2 1-2 3 1-1-2 2-1 0 4 3-2 5 5-1 1-3 1z"],["RU-KIR","Кировская область","M222 292l0-2-2 0 2-2-1-3 2-2-3-1 2-4-1 0-2 2 0-2-3-2-2 0-2-2-3 0-2-1 1-2-2-2 3-2 1-2 2-1 3 4 4-2 1 0 0-4-5-4 0-2 6-2 3 1 2-1 1 1 1-1 1 1 2-1 0-3 1-2-1-1 4-3 0-2 3-2-2-2-1-1 1-2 3 2 3-2 1 1 0-2 5-2 3 4-1 1 2 2-4 5 1 2-3 0-4 5 2 3-2 2 1 3-1 2 1 1 6-5 5 3 3-1 1 3 6-1 1 3 5 4 0 3-3 3-1-1-4 3-1 3 2 2-2 1-1 3-2 1-1 2-3-2 0-2-1-1-2 1-3-4-3 0-2 1-1 3-3 3-3 1-2-2-2 1-2 5 1 1-3 2-1-1-2 1-1 5-2 0-1-4 1-1-1-1z"],["RU-VGG","Волгоградская область","M147 335l-2 0-2 3-5-1-5 4 0 3-2 1-3 0-3 1 0-3-1-2-6-1-3-2 0 2 0-1-4 0 1 4-2-4-2 1-1-2 1-1-1-2-2 2 1 1-2 1-2-3-2 1-2-1-3 1-3-3 1-1-2-1 3-8-3-3 3-2 1 1 0-2 5 3 3-2 1-2 0-2 1-1-2-2 6-4 0-6 1-4 5-2 0-4 5 1 3 0 1 3 5 3 0 5 5 3 0 1 2 0 3 4 1 3-1 2-3 1 0 2 2 2 2-1 1 1 0 2-1 2 2 2 3-1 0 1 0 3 1 2-1 1z"],["RU-SAR","Саратовская область","M180 342l-2 1-1-1-4 2-5-2-2-2-3 3-6-1-1-2-4 8-5-1 0-2 1-9-3-2 1-1-1-2 0-3 0-1-3 1-2-2 1-2 0-2-1-1-2 1-2-2 0-2 3 0 1-4-3-3 0-2-1-1-2 0-1 0 1-1-5-3 0-5 1-1 1-5 5-1 2-2 3-1 2 1 5 9 2 0 1-1 1 5 1-1 2 2 2 1 1 3 3-1 3 1 0 2 1 3 4 3 2 0 1 1 1-1 2 1 0 1-1 1 1 2-1 4 2-1 2 2-1 1 0 2 1 0 0 3 2 3-2 1 2 0 1 4z"],["RU-ROS","Ростовская область","M90 298l3 0 2-3 2 0 5 4 4-1 3 1 1-1-1 4 0 6-6 4 2 2-1 1 0 2-1 2-3 2-5-3 0 2-1-1-3 2 3 3-3 8 2 0-1 2 4 4-2 2 1 1 4-1 1 0 0 2-7 4-6 0-1 3-1 0 0-2-3 1-2-2 0-5-2-2-1-5-1 0-1 3-2-2-2 1-1-2-1 2-4-4 1-3 1-1-2-1-2-5 2 0-1-3 3-1 0-1-3-4-2-2-2 1-2-2 3-1-1-2 4 1 1 2 2 0-1-1 1-1 0-2-5-2 1-1 2 1-5-3 2 0 0-2 4-1 3 2 2 0 5 7 2-2 4 0 0-2 1 0 1-2-1-1 4-1 2 1-1-3z"],["RU-KEM","Кемеровская область","M470 412l0-1 1 2-2 1 0 2 3 3 2 6-6 4-3 3 2 6-3 5-1 1 1 1 3-1 1 2 1-1 0 3-2 1 2 3-4 3-1 3 1 0 1 2-2 3 2 3-2 1 1 1-5 3 0 1-2 1 1-4-2 1-2-3-3 1-2-1 0-1-1 0 0-2-1-2 2-3-3-3 2 0 1-3-3-1-2-6-4-5-1 1-2-5-1-2 2-3-1-2 1-5-1-1 1-1-1-3 1-4-1-1 5 0 2-1 3 1-1-1 4-2 2-1 1 1 2-1 3 2 1-2 3 2 1 1 5-3z"],["RU-AL","Республика Алтай","M446 512l-4 0-1-2-2-1-1-3-2-2 2-1 0-1-1-1-5 4-4-3-3 0-2-5 1-2-6-4 0-5 4 0 1-2 0-2-4-2 0-1 1 1 2-2 10-2 1-1 2 0 3-5 3 2 1-1 3 0 0-2-1-2 3-3 2 1 3 3 3-1 2 3 2-1-2 4-1 1-1 0-3 3 3 1-3 2 4 4 1 0 2-2 1 0 1 2 0 5 5 8-2 1-1-1-2 3 2 1 0 1 0 5-3 2-1-1 0 1-2 1-1-2 0 2-6-1-1 2z"],["RU-CHE","Челябинская область","M280 377l-6-2-1 2 0-2-3-2 0 1-1-2-2 0-1-2-1 0-1 1-1-1 0 2-3 1 2 2 2 1-1 1-1 0-1-1-2 2 5 5-1 2-1 0-3-3-3-2 0 1-5 1 0 6-4 0-5-1 0-2 3-1 1-1-5-5-3 2 0-3-1-1 1-2 4-4 1 1 0-3 6-8 2 1 3-1 2 2 3-4 2-1 2-2-1-2-5 1-1-1-4 0-1-2-4 0 0-5-2-3 2-1 1-2 2-2 2 1 3 4-2 0-2 3 4-2-1 2 2 2 1 0 0-2 1 0 1-1 1 0 0 1 3-1 4 1-1-2-2 0 1-1 1-1 0-1 1-2 2-1-1-2 1 0 0-1 10 9 2 1 1-2 2 1 2 6 0 2 0 1-1 0 1 3-2 1 1 2-2 0-1-1-1 1-1 0 0 3-1 1-2-1 0 3-2 0 1 2 3 0-1 2 5 1-1 3-1 0-1 1 1 2z"],["RU-TVE","Тверская область","M180 207l-3 0-1 3-2-1-1 2 0-1-1 5-2 1 1 3-6 3-1 2-1-1 1-4-3 0-2-1-3 1 0-2-6-3-1-4-2 2-1-1-4 1-3-3 1-4-2-2-2 1 0-2-3 1-3-2-2-5-2-2 1-1-2-3 2-2 2 0 2-2 1-4 2-1-1-1 1-2 3 0 2 4 3 0 0 1 8 3 1 3 3-1 4 0 1-2 2 0 2 2 1 5 2-1 2 2 3 0 2 3 3 3 5-1 2 2z"],["RU-SAK","Сахалинская область","M863 350l1 0-1-2 4 1 1 4 4 2 0 1 1-1 1 2 1 0 5 4 3 5 0 2-2-3 2 3 3 4 3 2 1 2 1 0-1-2 2 1 1 2-1 0 2 1 0-1 10 9 12 9 2 1 4 0 2 2-10-2-6 3 1 0 2-2-3 4 0 2 5 14 2 3 4 2 4 1 4 3 0 1 3 0-2-1 2-1 5 4 1 4-5-5-4 3-2-1-1 1 0 1 3 10-2 0-5-5-2-7-6-5-1-5-3-4-5-3-4-9-5-7-4-4-3-8-4-2-5-2 1 0-3-1-3-5-1-3-3-6-3-3 1-4 2 2 1-1 0-3-1 1-1-1 2-2-2-1 0 2-1-3-6-2zM980 435l1 0-2 3-1-1zM972 431l1 0 0 1-2 3-1 8 2 2-2 0-1-1 1-4-1-7zM980 407l1 0-3 5 0 5-2 1 0 7 0 3-1 1-1-3 1 1-1-1 1-2-2-1 1 0 0-5 1 0 1-4-2-2 3 1 1-2 1-5 1 0zM984 389l1-2 1 6-1 6-2 2 0-4zM988 368l1 4-1 2zM978 311l1 1 1 4-1 3 1 2-1 1-3-2 2-4-2-6zM977 306l2 1 1 2-1 1-2-1zM980 328l3 3 0 1-1 0z"],["RU-KDA","Краснодарский край","M36 348l-2-4-3 0 2-16-2-5 1-6-1 0-1-2 2-5-2-6 3 2 0-2 1 0-2-1 2 1 1 3-1 0 1 2 0-2 2 3 1 2 3-3-2 1 2-2 0 1 2 0 4-1 1 1-3 1 4-1 1 3 1 0 1-6-1-2 2-3 0 2 3 2 1 2 1-1-1 0 2-1 2 4-3 1 2 2 2-1 2 2 3 4 0 1-3 1 1 2-2 3 3 4 1 0-1 1-2 6-2-1-2-2-1 2-1 2-2 2 2 1-1 4 1 1-2 1-3 0 0 4-2 0 0 2-4 0-3-6-1 2-1-1-5 3z"],["RU-LEN","Ленинградская область","M171 136l12 3-1 3 4 21 3 1 4 0 0 2 2 0-1-2 2-1 2 4 0 1 3 1 2 3-1 1 0 2-4 1-2-1-3 3-5 2 0 3-3 2 1 1-3 1-1-1 0 1-1 1-3-3-2 1-1-2 0-2-1-1 0-5-1-1 0-2-5 0 0-2 2-3-2-1-1-2-5 1 0-2-5 0-2-3-2 2-2 0-1-3 2-6-2-5 1-2-1-2 4-1 2 1 1-1 3-2 1 0-1 3 3-1 0 2 4 1 1 3-1 1-1 5 3 2 1-2 2-3 0-5-2-1-1-2 2-6 0 2 3-2-4-1-1-2z"],["RU-NIZ","Нижегородская область","M181 282l2-1 0-1-4 2-3-1-2 2-3-2 1-1-2-1 0-8-2-2-2 0-2-3 1-2-2-2 0-3 5-1 1-2 7 0 2-1 2 1-1-1 1-3 2 1 4-3 4 3 2-1 0-1 2-1 2 0 1-1 1 2 6 1 4-3 3 4-1 1 3 1 7 8 1 3-2 0-4 2-3-4-6 5-5-3-2 2-2-1-1 1 1 2-2 1 0 4-5 2 0 5-6 2z"],["RU-KL","Калмыкия","M101 381l-4 2-4 1-2 1 1-2-2 1-1-1-1-4-4-5 1-3-5-14 1-5-2-4-1-5-5-1-1-1 2-2-2 0-2 1-1-4 1-2 1 2 2-1 2 2 1-3 1 0 1 5 2 2 0 5 2 2 3-1 0 2 1 0 1-3 6 0 6-4 1-2-1 0-4 1-1-1 2-4 6 0 2 3 2-1-1-1 2-2 1 2-1 1 1 2 3-1 1 6 1 1-2 4 0 5 5 1 0 1-4 0-2 6 1 5-4 0-1 1-2-2-2 0 2 3-2 2 2 2-7 2 5 3z"],["RU-KGN","Курганская область","M324 384l-2 1-3-1 1 1-2 1-2-1-2 1-13-4 0-1-2 1-2-2 0 1-2-1-1 3-2-2-1 0-1-1-4-2-2 1-1-1-3-1 1-1-1-2 1-1 1 0 1-3-5-1 1-2-3 0-1-2 2 0 0-3 2 1 1-1 0-3 1 0 1-1 1 1 2 0-1-2 2-1-1-3 1 0 0-3 1-2 5-2 0 1 3 1 2 2 1-1 4 5 3-3 3 1 1 1-2 3 1 3-1 0 3 3 0 4 2 0 1 2 2 0 0 1 3 2 0 3 3 3 2 0-1 2z"],["RU-TA","Татарстан","M234 315l1 2-1 0 1 3-8 2-3-2 0 4 1 1-6 4-3 4-1 0 0-4 1 0 1-1-2 0-1-5-3 0 1-3-2-3-1 0 1-1-4-1-2 2 0-2-2 0 0-2-1-1-3-5 2-4-5 0-2-2-1-4-2 0 0-1-2 1-2-1 1-2 3-1 1 2 1-1-1 2 1-2 2 1 0-1 2 0 0-3-2 0 1-1 5 0 0-1 4 0 1-1 2 1 1-1 3 1 0-1 1-1 2 2 2-1 0 1 1 0 1 1 1 0-1 1 3-1 2 2-2 3 1 1-1 1 0 3 1 1 3 1-3 1 1 2 0 1 2 0 0 1 2-1 2 3 1-1 1 1 1-1-1-2 4 0 0-2 1 2-2 0-2 3 2 2 1-2 1 2-5 1 0 1z"],["RU-STA","Ставропольский край","M68 336l2 4 2-1 2 0-2 2 1 1 5 1 1 5 2 4-1 6 3 4 2 9-1 3-2 1-6 0 0 2-4-1 3 3-3 3-2-4-2 2-2 0 0-2-3-4 3-1-2 0-2-4-2 1-3-3 0-2-4-3 1-3-2-1 1-2 4 1-2-2-1-4 1-1-2-1 0-2 1-2 2 0 2-1-1-1 1-4-2-1 2-2 1-2 1-2 3 3 2-3z"],["RU-KOS","Костромская область","M183 231l4-3 7-1 1-3 3 0 2-2 6 3 3-2-1 2 2 1 0 3 2 0 1 2 1 0-1 1 2 1 1 4 3 3 1 0 4 4 2 0 2 1 3-2 3 3-3 2 1 1-1 2 0 3-2 1-1-1-1 1-1-1-2 1-3-1-6 3-3-2-2-1 1-1-3-4-4 3-6-2-1-1 1-3-4 1 2-3-3 2-1-1 3-3-5-2 0-5-4 2-7-5 3-2 1 0z"],["RU-KK","Хакасия","M466 436l-1-4 2-2 2 2 2 5 3-1 0 1 4-1 2 2 0 2 2-1 1 2-1 2 3 3 1 6-1 3 0 4 2 1 1 2-4 3 0 2-7 5-2 4-3 0-1 2 0 3-1 0-4 2-1-1-2 0 0-1-4 1-2 2-5-3 0-1 3-2-3-1 3-3 1 0 4-2 0-1 5-3-1-1 2-1-2-3 2-3-1-2-1 0 1-3 4-3-2-3 2-1 0-2-1 0-1-2-3 1-1-1 1-1 3-4z"],["RU-PSK","Псковская область","M130 155l2-4 3 0 2 1 3-4 8-4 3 2 0 1-1 2 2 5-2 5 1 3-3 0-2 1 0 2-1 0 1 4-1 0-1 3-4 0 0 3-1 0-3 1 1 2-3 0-1 2 1 1-2 1-1 4-2 2-2 0-2 2-1-3-3 0-1-1 1-5-4-4 0-1 2-1 0-3-2-1 1-3-1-1 8-7-1-2 5-1z"],["RU-NGR","Новгородская область","M176 185l-1 2 1 2-2 1 0 1 1 0 2 2-1 1 1 2-2 2-2-1-2-3-3 0-2-2-2 1-1-5-2-2-2 0-1 2-4 0-3 1-1-3-8-3 0-1-3 0-3-6 3-1 1 0 0-3 4 0 1-3 1 0-1-4 1 0 0-2 2-1 5 1 2-2 2 3 5 0 0 2 5-1 1 2 2 1-2 3 0 2 5 0 0 2 1 1 0 5 1 1z"],["RU-SAM","Самарская область","M210 316l-1 1 1 0 2 3-1 3 3 1-1 1-2-1 0 1-1 1 1 2-8 3 0 2-3 2 0 1-4 0-2 2-1-1-6 5-7 0 1-2-1-4-2 0 2-1-2-3 0-3-1 0 0-3-3-1 1-4-1-2 4-1-1-2 1-1-2 0 2-5 2 0 1 1 2-2 2 2 0-2 1 3 3-1 3 4 2 0 0 2 1-1 2 0 3-2 1-3 1 2 0 2 2 0 0 2 2-2z"],["RU-VOR","Воронежская область","M94 288l0-2 3-1 0-2 3-3 2-1 0-4 1 0 1 0 1-1 0-1-1 0-1-2 1-1 1 1 0-3 1 0 2-3 1 0 2 1 1-3 4 2 0 3 3 0 0 5 3 2 3 4 0 2-2 1 1 1 3 2 2 6 1-1-1 2 1 1 0 5-1 1-3-1-3-5-3 0-5-1 0 4-2 0 0 1-4 1 0 1-3-1-4 1-7-6 0-3z"],["RU-DA","Дагестан","M57 402l0-4 3-2 5 1 2-1 3 2 3-6 6-1-1-2 1-1-4-1 1-1-3-5 2-2-3-3 3 1 2-1-1-1 1-1 2 1 3 0 1-1 2 1 3 4 2 5-2 0-3 2 2 6-2 5-3 1-1 1 5-2 1 1-5 2-2 2 1 0-4 2 1 3-2 2-2 12 0 2-4 1-3-1-3 1-3-3-1-3 1-3-1-1 1-5-2 0 1-1z"],["RU-SMO","Смоленская область","M115 192l2-3 7-2 2 5 1 1-1 1 2 2 2 5 3 2 3-1 0 2 2-1 1 2 0 4 3 2-1 3-6 4-4 1-2-1-2 1-2-2-1 0-2 1 0-2-2-3-7 3-2-2-1 1-7 0 0-3 2-1 0-3-2-3 4-1 0-5 2-3 2 0 0-4z"],["RU-AST","Астраханская область","M125 346l-3 2 2 5-1 2-2 0-1 3 0 2 2-1 4 5-1 6-2 9-3 0 0-2-2 0 2 9 0-1-2 0 0 1 0-1-2 0 0-1-1 1 0-1-1-1 0 2-1 0 1 0-2 2 0-3-3 0-1 0-3-2-1 1 0-4-2 3 0-4-1 3 1-2-5-3 7-2-2-2 2-2-2-3 2 0 2 2 1-1 4 0-1-5 2-6 4 0-1-1-3 0-1-2 1-6 1-2-1-1-1-6 4 0 0 1 0-2 3 2 5 0 2 3z"],["RU-MOS","Московская область","M141 226l-1-2-2 0-1-4-2-1 0-1 3-3 1 1 3-4 4-1 1 1 2-2 1 4 6 3 0 2 3-1 2 1 3 0-1 4 1 2-2 1-5 7 2 2-1 4 3 2-4 7-4-2 1 1-2 1-2-2-4 1-3-2-1 1 0 1-3 0 1-4 2 0-1-4 1-1-1-1-2 0 0-4 1-2 11-1 1-1-1-3-3 2-1-1-2 1 0-2-2 2-2 0z"],["RU-PNZ","Пензенская область","M148 274l3-2 1 1 0 2 2-1-1 1 1 0 0 1 1 0 2 2 1-1 3 2 0 2-1 3 2 4 2 0 1-2 2 1 2 1 0 2 4 3 1 2-3 5 1 4-5 6-2 1-1-3-2-1-4 1-1-3-2-1-2-2-1 1-1-5-1 1-2 0-2-5-3-2 0-2-1 0 0-1 3-1 2-4-1-4 1 0 0-4 1 0z"],["RU-UD","Удмуртия","M242 313l-5 2-6-2 0-1 5-1-1-2-2 2-1-2 2-3 2 0-1-1-1-1 1 2-4 0 0 2-2 1-2-3-2 1 0-1-2 0 0-1-2-2 4-1-2-1 2-5 2-1 1 1 3-2-1-1 2-5 2-1 2 2 3-1 3-3 1-3 4-2 4 5 2-1 1 1 0 2 3 2-4 8-2 2-1 0 1 2-2 1 1 1-2 2 0 1-2 0-3 2 0-2-2 2 2 1z"],["RU-RYA","Рязанская область","M136 263l1-4-3 0-2-2 1-2 0-1 5-6 2-1 2 0 0-1 1-1 3 2 4-1 2 2 2-1-1-1 5 2 1 1-1 2 3 1-1 2 1 0 0 2 3 4-1 1 0 1 2 2-2 1 0 2-1 2-2 0 0 1-4-2 0 2 1 0 0 1-1 1-1-2-1 3-2 0-5-5-2 1-3 0-1-4-2-1-1 1z"],["RU-ULY","Ульяновская область","M200 303l-2 4 3 3 0 2-3 4-3 0-1 1-5-6-3 1-1-3 0 2-2-2-2 2-1-1-2 0-2 5 2 0-1 1 1 2-2 1-2-3-2 1-1-1-2 0-4-5 2-1 5-6-1-4 3-5-2-3 3-1 6 3 0-2 2-4 1 4 3 2-1 2 2 1 2-1 0 1 2 0 1 4 2 2z"],["RU-YEV","Еврейская АО","M819 468l-2-1-1-4 3-2-1-4 3-1 2-2 2 0-1-4 3 0 1 2 2-3 1 1 4 0 3 3 4-1 2 1 3-4 2 1 3-2 0 4-2 1-3 3-2 2-1 3-3 1-2 4-1 0 1 4-5 3-8 3-2-2-2-1-1-3-1-2z"],["RU-YAR","Ярославская область","M195 224l-1 3-7 1-3 3-2-1-3 2-1-1-1 0-1-1-3-1-7 3-1-4-2 0 2-6 6-3-1-3 2-1 0-5 2 0 0-1 2 1 0-3 2-1 2 1 2-1 1 1 2 0 3 5 3-2 2 4-1 6z"],["RU-BRY","Брянская область","M102 215l8 0 1-1 3 2-1 3 2 2-2 4-2 1 2 4-3 3 0 2-4-2-1 3-4 0-2 2-1-1-2 1-2-2-2 1 0-2 3-2 1-4-2-1 0-1-1-2-3-1-1-4-3 1-2-2 0-2 1-3 6-3 1-4 3 0 2 6 4 1z"],["RU-TAM","Тамбовская область","M132 266l4-2 2 1 1-1 2 1 1 4 3 0 2-1 4 4-3 2 0 2-1 0-2 13-7 1-2 2-5 1-2-1 1-2-1 1-1-2-1-4-3-2-1-1 2-1-2-3 5-2 0-8z"],["RU-KRS","Курская область","M91 238l3-2 2 2 2-1 1 1 2-1 3 4-1 2 4 4 0 2 1 6 0 2 1 0 1 2 0 2 2 2-1 3-2-1-1 0-2 3-1 0 0-2-3-5-7-2-3-5-1 1-2-1-2-2 0-2 1 0-1-1 2-2-3-3 1-1-2-3 2 0 0-1 1 0 1-2z"],["RU-KLU","Калужская область","M120 235l-3-2-4 0-1-2 1-1-2-4 2-1 2-4-2-2 1-2-1-2 3 0 4-2 2 3 0 2 2-1 1 0 2 2 2-1 2 1 4-1 2 2 1 4 3 1 0 5-4 4-2 1-1-3-3 4-5-5 0 2-4 0z"],["RU-VLA","Владимирская область","M166 232l3-2 2 2 1 1-3 3 0 2 4 0 1 5 4 4-1 2 3 1 0 2-1 3 1 1-2-1-2 1-7 0-1 2-4 1-3-3 0-2-1 0 1-2-3-1 1-2-2-1 4-7-3-2 1-4-2-2 7-8 0 1-1 2 2 0z"],["RU-BEL","Белгородская область","M82 258l0-3 2-2 0 1 3-4 2 4 2 1 1-1 3 5 4 2 1-1 5 6 1 4-3 1 1 2 1 0 0 1-1 1-1 0-1 0 0 4-2 1-3 5-3 1-1-1-1-7-3-1 2-8-6-4 0-2-1-1 1-2z"],["RU-CR","Республика Крым","M25 273l1 0 1 1 1 5-1 2 2 2-2 2 1 2-3 7 2 2 2 0 0 2 3 1 0 4-2-1-2 1-4-4 0-3-6-1-2-3-2-2-6-1-2-3 1 1 2-3 1 0 0-2 3-2-1-3 0-4-2-3 1-1 8 3 3 4 1 0 0-2z"],["RU-MO","Мордовия","M159.75 278.25l-0.5-1-0.75-0.75-1.25 0.5 0.25 0.25-0.75 0.75-0.25-0.75-0.5 0.25-1-0.75-0.25-1-1 0.25 0.5-0.5-0.5-0.5-0.75 0 0.75-0.5-0.75-0.25-0.5 0.75 0.25-1.25-0.25-1 2-0.25 0.25-0.5 0-1.5 0.5-0.25 0.75 1.75 0.75-0.5 0.75 0 0-1.75-2-0.25 0.75-1.25 0 0.75 1.75 0.75 1-0.25 0.5 0.5 0.5-0.75-0.25-0.25 0.75-0.5 0.5 0.5 0.25-0.5 0.75 0 0.25-1 0.75-0.5-0.5-0.25 0-0.5-0.25-0.75 0.5-0.75 1 0 0 1.5 0.75 0.25 0 0.5 1.25 1.25 0.25 0.75 1.5-0.5 1.75 1 0.75 1.5-0.25 1.5 1 1.5-0.75 0.5 0.75 1-1 0.75 1 2-0.25 0.75 0.5 0.75 1 0.25-0.25 0.5-1 0.25 1.25 0.5 0.5 1.25 1 1 0.5-0.25 0-1.25 1-0.25 0.25-0.75 0.75-0.25 0.75 0-0.25 0.75 1.5-0.75 1 0.75 2.25-1.5 0.5 0.5 1-0.5 0.75 0.5-0.25 1-0.5 0-0.25 0.5-1 0 0 0.5 1.5 1 1 0.25-0.25 1.25 1.25-0.75 0 0.75-0.5 0.75 0 1.25-2 2.25 0 0.75-1 0 0.5 0.75-1.25 0.5 0.75 0.5-1 0-0.25 0.75 0.75 0.5 0 0.75-0.5 0.25-1.75-0.75-1-0.25-2.5-1.5-2.25 0.5-1.25-0.25-0.75 0.5-2.25-2 0-1.75-0.5-0.25-1.25-1.5-1.25 0-0.75-0.75-0.75 0.5-0.5 2-1.5-0.75 0-1.5-0.75-0.25 0-1.25-1-0.5-0.25-0.75 0-1 0.25-0.5 0.5 0.25 0.25-1.25-0.75-1.75 0-0.5z"],["RU-TUL","Тульская область","M133 254l-2-1-1 2-2-2-2 3-3-1 0-2-1-1 0-3 1-1-3-5 0-6-1-2 3-2 4 0 0-2 5 5 3-4 1 3 4-2 0 4 2 0 1 1-1 1 1 4-2 0-2 5z"],["RU-ORL","Орловская область","M122 252l-3 2-2 0-2 4-5 1-1-2-1 0 0-2-1-3 0-5-4-4 1-2-3-2 0-3 4 0 1-3 4 2 0-2 2-2 1 2 2 0 5 1 0 3-1 2 1 2 0 2 3 5-1 1z"],["RU-LIP","Липецкая область","M136 264l-8 4 0 8-5 2-1-3-3-2 0-2 0-1-1-2-2 0 0-3-5-2-1-3 2-2 3 0 2-4 2 0 1-2 2 0 1 3 3 1 2-3 2 2 1-2 2 1 0 1-1 2 2 2 3 0z"],["RU-IVA","Ивановская область","M190 235l0 5 5 2-3 2 0 1 1 1 3-2-2 2 4 0-1 1-1 3-2 0-2 1 0 1-2 1-4-3-4 3-2-1 0-2-3-1 1-2-4-4-1-3 0-2-4 0 0-2 3-3-2-3 3-1 3 1 1 1 1 0 5 4 1 0 2 2z"],["RU-ME","Марий Эл","M220.25 289.75l0.5 1-2.5 0.25 0.5-0.5-1 0-0.5-0.75 0.75 0 0-0.75-1.25-0.5-1 0.5-0.5-0.5 0.25-0.75-1 1-0.75 0 0-1-0.75 0 0-0.75-2 0.5 0 1.25-0.25-0.5-2.25 0.5-0.5-0.25 0-0.5-1.25 1.25-1.75-1-1 0.75-0.25-0.25-0.75-3.25 1-2.25-1.5-2-0.25-0.75 1.25-2-2.25-1-3.25-0.25-0.75-1.25-2.5-0.75-0.75-0.75 1.25-1.25-0.25-1.75 0.5-0.5 0.5 0.25 1-1-0.75-1 0.25-0.25-0.5-0.75 0.25-0.75 1-0.5 1.75 1 1.25-1.25 1.25-0.5 2 1.5 0.75-0.25 1 1.5 0.75 0 0 0.5 1 1 0.75 1.5-0.75 1 2 0.75 0 0.75 1.75-0.75 1.25 0.5 0.25-0.5 0.25 1.5 0.25 0 0 0.5 0.5-0.25 0.5 0.75 0.5 0 0.5-0.5 0.5 0 0-0.25 1 0 0.25 1 1.25 0.25 0 0.5 0.75 0.5 0.25 0.5-0.5 0.75 0.5 0.5 1.75-0.75 0.5-0.75 1.25 0.25-0.25 0.75-1.5 0.75 0 0.75-0.5 1 0.5 1 1.25 0 0.75 1-1.25 1.75 1 1.75-0.25 1.25z"],["RU-CU","Чувашия","M204 289l-2.25 0.25-1-0.25 0-0.25-0.75 0.25-0.5 1-1-0.25-2.25 0.75-0.75-0.5-1 1 0.5 0.5 0.5-0.5 0.25 0.75 0.25-0.5 0.5 0 0.25 0.75-1 1.75-0.5 0.5-1.25-0.5 0.25 1-0.75 0.25-1.25-0.75-1 1.5 0.5-1.5-0.75 0.75-1.25-1.75 0-0.5-1.5 1-2 0-0.25-1.25-1.75-0.5-0.75-4 1-1 0-1.25 0.75-1-0.25-0.5-1.25 0.75 0.25-1.25 1.75-1.25 1.25 0 1-0.75 1.75 0 0-1.5-0.75-0.75 0.5-1-0.25-0.75 0.25-0.75 0.75-0.25 0.25 0.25 0.25-0.5 1 0.25 1-0.5 0.25-0.75 1.75-0.25 1.5 0.25 1 0.5 0.75 1.25 3.25 0.25 2.25 1-1.25 2 0.25 0.75 1.5 2-1 2.25 0.5 2.75z"],["RU-CE","Чеченская Республика","M57.75 393.25l0.25-2.75-0.5-1 1.75-0.25 0-0.5 1.25-0.75 1-1.25 1-0.5 0.25-1 2.25-2.75-0.5-2.5 0.75-0.75 1 0.75 1-0.5 0.75 0.5 1.25-1.5 0.5 0 0.75 0.75-0.5 0.75 1.25 1.5 1.5-0.75 0.5 0.25 0.75 2 1 0.5 1 2-0.75 0.25-0.25 1 0.75-0.25 0.75 1 1-0.5 1.25 0.25 0.5 0.5-1 1.25 1 1-0.25 0.75 0.25 0.5-2.75-0.25-1.5 1-1.75 0-0.5 1 0 1-1 0.75 0 0.5-1 0.25-0.25 0.75 0.75 0.5-1 0.5-0.25 0.75-1.75-0.25 0-0.75-0.75 0-0.25-1-1 0-0.75 1.25-1.25-0.5-1.25 0.75 0-0.75-2.25 0.25-0.75-0.5 0-0.75-0.75-1.5z"],["RU-KC","Карачаево-Черкесия","M37.75 353l-0.75-4 3-2 1.75-0.75 1.5 1 0.75-2 0.25 0.25 2 3.5-0.5 0.75 0.5 0-0.5 0.5 0.5 0 0.25 0.75 1.75-0.25 0.75 0.5 1.75-0.25 0.75-1-0.25-1 0.75-0.25 2.25 1 0.25 0.5-0.75 1.25 1.5 3 0.25 0.5-0.5 0.5 1.5 1.25-0.25 0.5-2.75-1-0.5 0.25-0.75 1.75 0.75 0.75 0.5-0.5 0.75 0.75-0.75 0.25 0.5 0.75-0.75 0 0.25 0.75-2.25 1.75-2-1-1 1.25-1.5 0.25-1 0.75-1 0.25-1.25-1.25-1.25-0.75-2.75-3.75-0.25-2 0.25-0.5-0.75-0.75-0.25-1.5z"],["RU-KGD","Калининградская область","M85 124l-1 6 2 4-2 3-4 0-2 2-8-23 3 1 4-1 2 4 5 1-5-1 1 4 1 1 3-2z"],["RU-KB","Кабардино-Балкария","M45.5 367l-0.75-2.75 1-0.25 1-0.75 1.5-0.25 1-1.25 2 1 1.5-0.75 1 1 1.25 0.25 1.25 1 1 0.25 0 1-0.5 1.25 1.5 0.5 1.5 2.25 1.25-0.5 1.25 0.5 1.75 3 1.75 0.75-0.5 0.25-1.25-0.25-1.5 1-0.5 1.25 0.5 0.75-2 1-0.5 0.75-0.5 0 0-0.5-1.5-0.5 0.25-0.75 0-0.5-1.25 0-0.5 1.25-1 0.25 0.25-0.5-0.75-1 0.25-0.75-2.75 0.75-2.75 0.25-0.5-1-1.25 0-0.75-1.75-0.25-2.5 0.5-0.5-0.25-1.75-1.25-1.25z"],["RU-AD","Адыгея","M48 327.25l0.25 2.75 2 1.75 0.25 1-0.25 3.5-1.5 2.5-0.25 1.5-1.25 1.5-1-0.75 1-0.5 1.25-2.75-0.75-1-1 0.5-0.75 0-0.5 0.5-0.25 1-1.75 2-1.25 0-2 1.75 0 1-3.25 0.5-0.75-3 0-1.25-0.75-0.5-0.25-1 0.75-0.25 1-0.75 0.25-0.75 0.75-0.25 0.5 0.5-0.75 1.75 0.25 0.5 2.5-0.5-0.5-1.25 0.5-1-0.5-1 1.75-0.25 1-0.75 0.5 0 1.25-0.75 1 0.5 1-1.75 0.5-0.25-0.25-0.5 0.75-0.75-1.75-0.5 0.25-1-0.75 0 0-0.25 1 0 0-0.5-0.75-1-1 0.5 0.25 0.75-0.25 1-1 0-0.75-0.5-2.25-3.25-0.5-3.25-0.25-1 1-0.5 0.25 1.25 1 0.25-0.25 1.25 0.5 0.75 1.75 1.75 3.25 0.25z"],["RU-SE","Северная Осетия","M48.5 382.25l-0.75-2.25 1.5-0.25 0.25-0.25-1.25-4.5 1 0 0.5 1 2.75-0.25 2.75-0.75-0.25 0.75 0.75 1-0.25 0.5 1-0.25 0.5-1.25 1.25 0 0 0.5-0.25 0.75 1.5 0.5 0 0.5 0.5 0 0.5-0.75 2-1-0.5-1 1.25-1.5 0.5 1 2.25 1.75 0.5 1.25-0.75 1.25-1.25 1-0.5-1.25-0.75 0.25-0.5-0.5 0.5-0.5-0.5-0.5-2.25 1.5 0.5 0.5-1.5 1.75 0.25 0.75 0-0.5 0.5 0.25-0.25 3.25-1.25 1.5-1.25 0-1.25-2-1.25 1.25-0.75-1-2-1.25-1.25 0-1.25-1z"],["RU-IN","Ингушетия","M57.25 389.5l-0.5-2.25-2 0.75 0.5-2.75 1-0.75 1.25 2 1.75-0.25 0.75-1 0.25-2 0-1.75-0.5 0 0 0.5-0.25-1 1.5-1.5-0.5-0.5 2.25-1.25 0.5 0.25-0.5 0.5 0.5 0.5 0.75-0.25 0.5 0.25-0.25 0.5 0.75 1.5 0 1.5-2.25 2.75-0.5 1.25-0.75 0.25-1 1.25-1.25 0.75 0 0.5z"],["RU-MOW","Москва","M139.75 231.25l1-1 0.75-2.25 1.25 0.25 1-1.5 1-0.75 0.5 0.5-0.75 0.75 0.5 0.75 2-1 1.5 0.75 0.5-1 2-0.5 0.25-0.75 0.25 0.25-0.5 0.5 1 0.75 0.25 1-0.75 2-2 0.5-1-0.5-2.75 1.25 0-0.75-1 0-0.25 0.75-1.25 0.5-1 0 0-0.75-1.75 0.75zM152 223.5l0 0.75-1 0.25 0-0.75zM148 225.25l0.25 0.5-0.5 0.25-1-1 0.75-0.25z"],["RU-SPE","Санкт-Петербург","M168 150.5l0.5 3.25 1.5-0.25 0.25-0.5-0.5-1.75 1.25-1.5 0-1-0.5-1-0.75-0.5 1.5 0.25 1 5.25 0 0.5-1 0.5-0.25 1.25-1.25 0.75-0.25 2-0.75 0.25-1-0.75-1 0-1-1.25 1.25-3.75 0-1.5zM168.75 150.75l-0.25 0 0.25-1z"],["RU-SEV","Севастополь","M6.25 286.5l-0.25-1 0.5-1-0.5-0.5 0.25-1.75 1.5 1.25 0-0.5 0.75-0.25 0.75-0.75 1 0-0.25 1.5-1-0.25-0.5 0.5 0.5 0.5-0.25 0.75-1 0.25 0.25 1-0.75 1z"],["RU-DPR","Донецкая Народная Республика","M72.9 301l1-1-0.8-1.4 0.1-0.7 0.7-0.3-0.5-2 0.9-1.1-0.7-1.1 0.3-0.4 0.8 0.2 0.4-1.3-0.4-0.7 0.8-0.5 0-0.6 1.2-1 1-0.1-0.2-0.3 0.7-0.2 0.5-0.6-0.1-0.5 0.7-0.7-0.8-1.6 0.9 0.1 0.5-0.8 1-0.4-0.7-0.6-0.1-0.8 0.3-0.2 0.4 0.2-0.1-0.7-0.7-0.5-1-1.8-0.6 0 0.3 0.7-0.1 0.4-2.4-1-1.1 0-0.5 0.6-0.8-0.5-1 0.3-0.3-0.8-0.5 0.1-0.2-0.4-0.5 0.5-0.3-1.3-0.6-0.3-0.6-1-1.7 1.6 0.2 0.5-0.9 0.2 0.2 0.4 0.6-0.2 0.3 0.5-0.4 0.4-0.9 0-0.4 0.4-0.4-0.1-0.9 0.7 0.1 0.9-0.9 0.9-0.6-0.1-1 0.9-0.7-0.2-0.3-1.7-0.5-0.5-1.2 0.8-0.3 0.8-0.6-0.6-0.3 0.1 0 0.4-0.7 0.7 0.3 0.6-0.8 1.1 0.1 0.4-0.4 0-0.4 0.6 0.3 0.3-0.1 1.2 0.5 0.2-0.3 2.3 0.5 0.7-1.3 0.5-0.2-0.7-1 0.3-0.3-0.3-0.5-0.9-0.9 0.9-0.6-0.5 0 1.2-0.5 0.9 0.1 1.1-0.4 0-0.2 0.5-1-0.5-0.4 0.6 1.7 0.9 0 1.3 2.4-0.1 1.1 0.3 0.6 1.1 1.1 0.9 0.7 1.4 0.4 0.2 0.1 0.6-0.7 0.2 0.8 0.2 0.9 1 0.8-0.7-0.7-0.4 1.7-0.1 0.1-2 4.1-0.9 2.9 1.9 2.1 0.1 1.5 2.1 0.9-0.4z"],["RU-LPR","Луганская Народная Республика","M97.4 295.3l-2.4-2.6-0.1-2.8-0.9-1.9 0.1-2 0.3-0.1-0.6-0.1-0.8-1.1-0.9-6.3-0.4-0.5-2.7-0.9 0.1-0.4-0.5 0-0.6 0.4 0.6 0.9-0.1 0.6-0.7-0.4-0.1 0.6-1.2-0.3 0.2 0.5-0.6 0.5-1 0.1-0.7 0.7-1.6 0.1-1.1 1 0.1 0.5-1.1-0.1 0.1 0.9-0.7-0.1 0.1 0.9 0.7 0.6-1 0.4-0.5 0.8-0.9-0.1 0.8 1.6-0.7 0.7 0.1 0.5-0.5 0.6-0.7 0.2 0.2 0.3-1 0.1-1.2 1 0 0.6-0.8 0.5 0.4 0.7-0.4 1.3-0.8-0.2-0.3 0.4 0.7 1.1-0.9 1 0.5 2.1-0.7 0.3-0.1 0.5 0.8 1.6-1 1 0.6 0.8-0.9 0.4 3.4 4.8 2-2 4-0.1 0-1.4 0.3-0.5 0.7 0 0.9-1.8-0.8-1.1 0.4-0.2 3.4-0.9 1.9 0.9-0.7-2.8 1.9 0.9 2.8 0 2-2.8 0.6-0.2 1.4 0z"],["RU-ZAP","Запорожская область","M42.6 287.4l1.6 1.9-0.2 1.1 0.7-0.2 1.2 0.3 2.2 1.8 0 1.3-1.1 0.3-0.1-0.2 0 0.3 2.3-0.6 1.8 0.8 0.4-0.6 1 0.4 0.2-0.4 0.4 0-0.1-1.1 0.5-0.9 0-1.2 0.6 0.5 0.9-0.9 0.5 0.9 0.3 0.3 1-0.3 0.2 0.7 1.3-0.6-0.5-0.6 0.3-2.3-0.5-0.2 0.1-1.2-0.3-0.3 0.4-0.6 0.4 0-0.1-0.4 0.8-1.1-0.3-0.6 0.5-0.4-1.2-1.6-0.7-0.4-0.1-0.6 0.2-0.4-0.5-0.2-0.3-0.6 0.2-0.3 0.2 0.3 0.8-0.4-0.1-0.5 0.3-0.7 0.6-0.1-0.5-0.4 0.6-0.6-1.1-1 0-1.4-1.3-0.9-0.8-2.3-0.7-1-1.7-1.4 0.2-0.6-1.3 0.5-0.2 1.3-1-0.4-0.3 0.1-0.1 1.1-0.9 0.4 0.2 0.5-1.9 0.7-0.1 0.5-0.5 0.2-1.2-2.7-3-2.4-1.8 2.3 0.4 0.6 0.6 0 0.5 0.7-0.6 0-2.5 2.6-0.3 0.7 0.2 1.2-0.4 0.9-0.3 0.3-0.4-0.2-0.9 0.3-0.8-0.5-0.3 0.2 0.2 1-0.7 0.4-0.4 0.7 0.4 0.7-0.4 0.3 0.5 1.6-1.6 1.6 0.1 0.3 1.7 0.1 0.8-1.1 0.4 0-0.5 0.6 0.1 0.7-1 0.5 0.1 0.5 0.4 0.1-1.5 0.2 3.2 0.3 1.3 0.7 1.9 0.3z"],["RU-KHE","Херсонская область","M31.3 282.4l1.4 0 0 0.3 0.8 0.7 0.8 0.3-0.1-0.4 1.6-1.5-0.5-1.6 0.4-0.3-0.4-0.7 0.4-0.7 0.7-0.4-0.2-1 0.3-0.2 0.8 0.5 0.9-0.3 0.5 0.2 0.6-1.2-0.2-1.2 0.3-0.7 2.5-2.6 0.6 0-0.4-0.6-0.6 0-0.5-0.7 1.8-2.3-1.1-2.6-1.6-1.8 0-0.6 0.6-0.6-2-1.2 0.2-0.7-0.5-1.8-1.6 1.4-0.3-0.3 0.3-0.5-0.6 0.1-0.2 1.2-1 0.4-0.4 0.6-1-0.5-0.2-0.5-1.2 0.1-0.3 0.2 0 1.6-0.7 0 0.1-0.6-0.3-0.1-0.3 0.3 0.1 0.5-1.6-1.2 0.4 1.2-0.9-0.7-0.7-0.9-0.2-1.6-0.6 0.1-0.6-1.1-0.7 0-0.4-1.1-1.1-0.1-1.1-1.4-0.8 0.9 0.2 1.1-0.4 0.6 1 0.5-0.1 1 0.5 0.5 2 1.3-2.2-0.9-0.4 0-0.1 0.2-0.7-0.3-0.7-2.3-1.2-2.1-0.6 0 0.6 1.7-0.4 0.8-1-0.4-0.7-1.2-0.6-0.2-0.2 0.5 0.3 0.7 0.5-0.3-0.1 1.5 0.3 0.2-0.3 1.1 0.7 1.1-0.5 0-0.4 0.5 0.6 2.3 2 1.7 0.4 1.2 0.7 0.9 0.5-0.3 0.2 1.1 0.4 0.2 1.1 0-1.2 0.5 0.6 0.8-0.6 0.1 0.5 0.5-0.2 0.8 0.3 0.6-0.9 0.6 0.8 0.6 1.8-0.9 0.7 0 1.1 0.8 0.3 0.6 0.8 4.2-0.8 2.5 1.8 2-1.8 2 0.9 1.9-0.5 1.1 0.8-0.3 0.6-1.1-0.5-1.1 0.7-1zM23.5 272.6lzM32.3 284.3l-1 0 1.5 1.1 2-0.1-1.2 0zM19 265.6l1.5 3.8 0.3 0-0.1-0.8-0.5-0.4zM16.2 255.5l0 0.4 0.2 1.5 1.3 4-1.4-5.2 0.1-0.8 0.7-0.9z"]]};
-
-var SP_SMALL = { 'RU-MOW': 1, 'RU-SPE': 1, 'RU-SEV': 1 };
-var SP_BINS = [ 5, 20, 50, 100, 200, 500, 1000, 2000 ];
-function spNum(n) { return (+n || 0).toLocaleString('ru-RU'); }
-var spCc = (function() {
-	var dn = null;
-	try { dn = new Intl.DisplayNames([ 'ru' ], { type: 'region' }); } catch (e) {}
-	return function(cc) {
-		if (cc === 'RU') return 'Россия';
-		try { return (dn && dn.of(cc)) || cc; } catch (e) { return cc; }
-	};
-})();
-function spFlag(cc) { return /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(127397 + cc.charCodeAt(0), 127397 + cc.charCodeAt(1)) : ''; }
-function spRouters(n) { return n > 0 ? spPl(n, 'роутер', 'роутера', 'роутеров').replace(/^\d+/, spNum(n)) : n === 0 ? 'меньше 5 роутеров' : 'пока нет роутеров на карте'; }
-function spCenter(d) {
-	var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-	String(d).split('M').forEach(function(part) {
-		var v = part.match(/-?\d+(?:\.\d+)?/g), x, y, i;
-		if (!v || v.length < 2) return;
-		x = +v[0]; y = +v[1];
-		for (i = 0; i + 1 < v.length; i += 2) {
-			if (i) { x += +v[i]; y += +v[i + 1]; }
-			x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-		}
-	});
-	return x0 < Infinity ? [ (x0 + x1) / 2, (y0 + y1) / 2 ] : [ 0, 0 ];
-}
-
-function spMapCard(sysData) {
-	var card = E('div', { 'class': 'zm-card zm-mp' });
-	var st = null, geo = null, tab = 'ru', busy = false, pinned = null;
-	var head = E('div', { 'class': 'zm-mp-head' });
-	var tabs = E('div', { 'class': 'zm-seg zm-mp-tabs' });
-	var body = E('div', { 'class': 'zm-mp-body' });
-	card.appendChild(head);
-	card.appendChild(tabs);
-	card.appendChild(body);
-
-	var names = {}, centers = {};
-	SP_MAP.r.forEach(function(r) { names[r[0]] = r[1]; if (SP_SMALL[r[0]]) centers[r[0]] = spCenter(r[2]); });
-
-	function regVal(k) {
-		var ru = geo && geo.ru || {};
-		return Object.prototype.hasOwnProperty.call(ru, k) ? +ru[k] || 0 : -1;
-	}
-
-	function drawHead() {
-		head.innerHTML = '';
-		if (!st) { head.appendChild(E('p', { 'class': 'zm-mp-lead' }, 'Загружаем счётчик…')); return; }
-		var t = +st.total;
-		if (!st.on || !(t > 0)) {
-			head.appendChild(E('div', { 'class': 'zm-mp-big' }, [ E('span', { 'class': 'zm-mp-t' }, st.on ? 'Сервер счётчика не отвечает' : 'Счётчик недоступен') ]));
-			if (st.on) head.appendChild(E('p', { 'class': 'zm-mp-lead' }, 'Загляните на эту страницу позже.'));
-			return;
-		}
-		var a = t % 10, b = t % 100;
-		head.appendChild(E('div', { 'class': 'zm-mp-big' }, [
-			E('span', { 'class': 'zm-mp-t' }, 'Zapret Manager установлен на'),
-			E('b', {}, spNum(t)),
-			E('span', { 'class': 'zm-mp-t' }, a === 1 && b !== 11 ? 'роутере' : 'роутерах')
-		]));
-	}
-
-	function drawTabs() {
-		tabs.innerHTML = '';
-		if (!st || !st.on || st.pre) { tabs.hidden = true; return; }
-		tabs.hidden = false;
-		[ [ 'ru', 'Регионы России' ], [ 'cc', 'Страны' ] ].forEach(function(t) {
-			tabs.appendChild(E('button', { 'type': 'button', 'class': 'zm-seg-item' + (tab === t[0] ? ' zm-active' : ''), 'click': function() { if (tab !== t[0]) { tab = t[0]; pinned = null; drawTabs(); drawBody(); } } }, t[1]));
-		});
-	}
-
-
-	function bars(rows, max, onPick) {
-		return E('div', { 'class': 'zm-mp-list' }, rows.map(function(r, i) {
-			var w = max > 0 && r.n > 0 ? Math.max(3, Math.round(r.n / max * 100)) : 3;
-			var at = { 'class': 'zm-mp-row', 'data-k': r.k };
-			if (onPick) at.click = function() { onPick(r.k); };
-			return E('div', at, [
-				E('span', { 'class': 'zm-mp-row-i' }, r.icon || String(i + 1)),
-				E('span', { 'class': 'zm-mp-row-n' }, [ E('span', {}, r.name), E('i', { 'style': 'width:' + w + '%' }) ]),
-				E('b', {}, r.n > 0 ? spNum(r.n) : r.n === 0 ? '< 5' : '—')
-			]);
-		}));
-	}
-
-	function drawBody() {
-		body.innerHTML = '';
-		if (!st || !st.on || st.pre) return;
-		if (!geo) { body.appendChild(E('p', { 'class': 'zm-mp-empty' }, 'Загружаем карту…')); return; }
-		if (geo.error) { body.appendChild(E('p', { 'class': 'zm-mp-empty' }, 'Карта появится, когда сервер счётчика начнёт её отдавать.')); return; }
-		if (tab === 'cc') {
-			var cc = (geo.cc || []).filter(function(x) { var c = x && x[0] != null ? String(x[0]).toUpperCase() : ''; return /^[A-Z]{2}$/.test(c) && +x[1] > 0; }).map(function(x) { var c = String(x[0]).toUpperCase(); return { k: c, n: +x[1], name: spCc(c), icon: spFlag(c) }; }).sort(function(a, b) { return b.n - a.n; });
-			if (!cc.length) { body.appendChild(E('p', { 'class': 'zm-mp-empty' }, 'Пока ни в одной стране не набралось 5 роутеров на карте.')); return; }
-			var ccTop = 10, ccRest = cc.length - ccTop;
-			var box = E('div', { 'class': 'zm-mp-cc' }, [ bars(cc.slice(0, ccTop), cc[0].n, null) ]);
-			if (ccRest > 0) box.appendChild(E('p', { 'class': 'zm-mp-more' }, 'Показаны первые ' + spPl(ccTop, 'страна', 'страны', 'стран') + ' из ' + spNum(cc.length) + '.'));
-			if (+geo.cc_other > 0) box.appendChild(E('p', { 'class': 'zm-mp-more' }, 'И ещё ' + spPl(+geo.cc_other, 'страна', 'страны', 'стран') + ', где пока меньше 5 роутеров на карте.'));
-			body.appendChild(box);
-			return;
-		}
-		function bucket(v) {
-			if (v < 0) return '';
-			if (v < SP_BINS[0]) return 'zm-mp-few';
-			var i = 0;
-			while (i < SP_BINS.length && v >= SP_BINS[i]) i++;
-			return 'zm-mp-b' + i;
-		}
-		var html = '<svg class="zm-mp-svg" viewBox="0 0 ' + SP_MAP.w + ' ' + SP_MAP.h + '" role="img" aria-label="Карта России: Zapret Manager по регионам"><defs><pattern id="zm-mp-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" class="zm-mp-few-bg"></rect><rect width="2" height="5" class="zm-mp-few-ln"></rect></pattern></defs><g class="zm-mp-regs">';
-		SP_MAP.r.forEach(function(r) { html += '<path data-k="' + r[0] + '" class="' + bucket(regVal(r[0])) + '" d="' + r[2] + '"></path>'; });
-		html += '</g><g class="zm-mp-dots">';
-		Object.keys(centers).forEach(function(k) { html += '<circle data-k="' + k + '" class="' + bucket(regVal(k)) + '" cx="' + centers[k][0].toFixed(1) + '" cy="' + centers[k][1].toFixed(1) + '" r="5.5"></circle>'; });
-		html += '</g><path class="zm-mp-hl" d=""></path></svg>';
-		var map = E('div', { 'class': 'zm-mp-map' });
-		map.innerHTML = html;
-		var tip = E('div', { 'class': 'zm-mp-tip', 'hidden': '' });
-		map.appendChild(tip);
-		var svg = map.firstChild, hl = svg.querySelector('.zm-mp-hl');
-		var pathOf = {};
-		Array.prototype.forEach.call(svg.querySelectorAll('.zm-mp-regs path'), function(p) { pathOf[p.getAttribute('data-k')] = p; });
-		function show(k, x, y) {
-			if (!k || !pathOf[k]) { tip.hidden = true; hl.setAttribute('d', ''); return; }
-			hl.setAttribute('d', pathOf[k].getAttribute('d'));
-			tip.innerHTML = '';
-			tip.appendChild(E('b', {}, names[k] || k));
-			tip.appendChild(E('span', {}, spRouters(regVal(k))));
-			tip.hidden = false;
-			var rc = map.getBoundingClientRect(), w = tip.offsetWidth || 160;
-			var left = Math.max(w / 2 + 4, Math.min(rc.width - w / 2 - 4, x));
-			tip.style.left = left + 'px';
-			tip.style.top = Math.max(0, y) + 'px';
-			tip.classList.toggle('zm-mp-tip-down', y < (tip.offsetHeight || 44) + 12);
-		}
-		function at(k) {
-			var rc = map.getBoundingClientRect(), c = centers[k] || null;
-			if (!c && pathOf[k] && pathOf[k].getBBox) { try { var bb = pathOf[k].getBBox(); c = [ bb.x + bb.width / 2, bb.y + bb.height / 2 ]; } catch (e) {} }
-			if (!c) return;
-			show(k, c[0] / SP_MAP.w * rc.width, c[1] / SP_MAP.h * rc.height);
-		}
-		function keyAt(ev) { var t = ev.target; return t && t.getAttribute ? t.getAttribute('data-k') : null; }
-		svg.addEventListener('pointermove', function(ev) {
-			if (pinned) return;
-			var k = keyAt(ev), rc = map.getBoundingClientRect();
-			show(k, ev.clientX - rc.left, ev.clientY - rc.top);
-		});
-		svg.addEventListener('pointerleave', function() { if (!pinned) show(null); });
-		svg.addEventListener('click', function(ev) {
-			var k = keyAt(ev), rc = map.getBoundingClientRect();
-			if (!k || pinned === k) { pinned = null; show(null); return; }
-			pinned = k;
-			show(k, ev.clientX - rc.left, ev.clientY - rc.top);
-		});
-		var top = SP_MAP.r.map(function(r) { return { k: r[0], n: regVal(r[0]), name: r[1] }; }).filter(function(r) { return r.n > 0; }).sort(function(a, b) { return b.n - a.n; });
-		var side = E('div', { 'class': 'zm-mp-side' });
-		if (top.length) {
-			side.appendChild(E('div', { 'class': 'zm-mp-side-h' }, 'Больше всего роутеров'));
-			side.appendChild(bars(top.slice(0, 10), top[0].n, function(k) { pinned = k; at(k); }));
-		} else side.appendChild(E('p', { 'class': 'zm-mp-empty' }, 'Пока ни в одном регионе не набралось 5 роутеров на карте.'));
-		var leg = E('div', { 'class': 'zm-mp-leg' });
-		leg.appendChild(E('span', {}, [ E('i', { 'class': 'zm-mp-few' }), '1–4' ]));
-		SP_BINS.forEach(function(v, i) {
-			var hi = SP_BINS[i + 1];
-			leg.appendChild(E('span', {}, [ E('i', { 'class': 'zm-mp-b' + (i + 1) }), hi ? spNum(v) + '–' + spNum(hi - 1) : spNum(v) + '+' ]));
-		});
-		if (+geo.ru_total > 0) side.appendChild(E('p', { 'class': 'zm-mp-more' }, 'Всего в России на карте: ' + spNum(+geo.ru_total) + (+geo.ru_unknown > 0 ? ', из них без региона — ' + spNum(+geo.ru_unknown) : '') + '.'));
-		body.appendChild(E('div', { 'class': 'zm-mp-grid' }, [ E('div', { 'class': 'zm-mp-mapcol' }, [ map, leg ]), side ]));
-	}
-
-	function drawAll() { drawHead(); drawTabs(); drawBody(); }
-
-	function loadGeo() {
-		if (!st || !st.on) { drawBody(); return; }
-		zm.statsGeo().then(function(g) {
-			geo = g && typeof g === 'object' ? g : { error: 'bad' };
-			if (geo.ru && typeof geo.ru !== 'object') geo.ru = {};
-			drawBody();
-		}).catch(function() { geo = { error: 'bad' }; drawBody(); });
-	}
-
-	if (sysData && +sysData.zm_total > 0) st = { on: true, total: +sysData.zm_total, pre: true };
-	drawAll();
-	zm.statsGet().then(function(r) {
-		st = r && typeof r === 'object' && !r.error ? r : { on: false };
-		drawAll();
-		loadGeo();
-	}).catch(function() { st = { on: true, total: st && st.total || null }; drawAll(); loadGeo(); });
-	return card;
-}
-
-return view.extend({
-	load: function() {
-		zm.injectCss();
-		return zm.systemStatus().catch(function() { return {}; });
-	},
-
-	render: function(sysData) {
-		var wrap = E('div', { 'class': 'zm-wrap zm-sp' });
-
-		wrap.appendChild(E('div', { 'class': 'zm-card' }, [
-			E('div', { 'class': 'zm-sp-who' }, [ E('b', {}, 'StressOzz'), E('span', {}, 'автор Zapret Manager') ]),
-			E('p', { 'class': 'zm-sp-text' }, 'Zapret Manager бесплатный и с открытым кодом. Если панель вам помогает — можете поддержать проект.'),
-			E('div', { 'class': 'zm-sp-btns' }, [ spLink(SP_GH, 'GitHub StressOzz'), spLink(SP_TG, 'Сообщество StressOzz в Telegram') ])
-		]));
-
-		wrap.appendChild(E('div', { 'class': 'zm-card' }, [
-			E('h3', {}, 'Поддержать проект'),
-			E('div', { 'class': 'zm-sp-pays' }, SP_PAY.map(function(p) {
-				var pic = E('span', { 'class': 'zm-sp-qr' });
-				pic.innerHTML = zm.qrSvg(p.url, 132);
-				var svg = pic.firstChild;
-				if (svg && svg.setAttribute) svg.setAttribute('aria-label', 'QR-код: ' + p.title);
-				return E('a', { 'class': 'zm-sp-pay zm-sp-' + p.id, 'href': p.url, 'target': '_blank', 'rel': 'noreferrer' }, [
-					pic,
-					E('span', { 'class': 'zm-sp-pay-t' }, [
-						E('b', {}, p.title),
-						E('span', {}, 'По СБП или любой картой'),
-						E('span', { 'class': 'zm-sp-go' }, 'Поддержать →')
-					])
-				]);
-			}))
-		]));
-
-		wrap.appendChild(E('div', { 'class': 'zm-card zm-kvn' }, [
-			E('div', { 'class': 'zm-kv-head' }, [
-				E('div', { 'class': 'zm-kv-t' }, [
-					E('div', { 'class': 'zm-kv-name' }, [
-						E('div', { 'class': 'zm-kv-h', 'role': 'heading', 'aria-level': '3' }, 'StressKVN'),
-						E('span', { 'class': 'zm-kv-free' }, [ spIco('gift', 'zm-kv-free-i', 15), '3 дня бесплатно' ])
-					]),
-					E('p', { 'class': 'zm-kv-lead' }, 'VPN на случай, когда одного Zapret мало. Работает даже при белых списках операторов и подключается к роутеру прямо из Zapret Manager.')
-				])
-			]),
-			E('div', { 'class': 'zm-kv-cta' }, [
-				spGo(SP_KVN_BOT, 'zm-kv-tg', SP_TG_ICO, 'Подключить в Telegram-боте'),
-				spGo(SP_KVN_SITE, 'zm-kv-web', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + SP_KVN_ICO.web + '</svg>', 'Сайт StressKVN', true)
-			]),
-			E('div', { 'class': 'zm-kv-grid' }, SP_KVN_F.map(function(f) {
-				return E('div', { 'class': 'zm-kv-it' }, [ spIco(f[0], 'zm-kv-i'), E('span', {}, f[1]) ]);
-			}).concat([ E('div', { 'class': 'zm-kv-it zm-kv-thx' }, [ spIco('heart', 'zm-kv-i'), E('span', {}, 'Спасибо всем, кто пользуется StressKVN и советует его друзьям!') ]) ]))
-		]));
-
-		wrap.appendChild(spMapCard(sysData));
-
-		wrap.appendChild(E('div', { 'class': 'zm-card' }, [
-			E('h3', {}, [ 'Спасибо авторам и пользователям ', E('span', { 'class': 'zm-badge zm-off' }, spPl(CREDITS.length - 1, 'проект', 'проекта', 'проектов')) ]),
-			E('p', { 'class': 'zm-sp-text' }, 'Работа открытых проектов и помощь людей, которые тестируют и поддерживают Zapret Manager. Без вас его бы не было.'),
-			E('div', { 'class': 'zm-th-list' }, CREDIT_GROUPS.map(function(gr) {
-				var items = CREDITS.filter(function(c) { return c.g === gr[0]; });
-				if (!items.length) return '';
-				return E('div', { 'class': 'zm-th-group' }, [
-					E('div', { 'class': 'zm-th-ghead' }, gr[1]),
-					E('div', { 'class': 'zm-th-rows' }, items.map(function(c) {
-						return E('div', { 'class': 'zm-th-row' + (c.g === 'zm' ? ' zm-th-self' : '') }, [
-							E('b', {}, c.product),
-							E('span', { 'class': 'zm-th-author' }, c.author),
-							c.url ? E('a', { 'href': c.url, 'target': '_blank', 'rel': 'noreferrer' }, c.url.replace(/^https?:\/\/(github\.com\/)?/, '')) : E('i')
-						]);
-					}))
-				]);
-			}))
-		]));
-
-		return wrap;
-	},
-
-	handleSave: null,
-	handleSaveApply: null,
-	handleReset: null
-});
-ZM_INSTALLER_EOF
-chmod 0644 '/www/luci-static/resources/view/zapret-manager/thanks.js'
-
 cat > '/www/luci-static/resources/view/zapret-manager/openwrt.js' << 'ZM_INSTALLER_EOF'
 'use strict';
 'require view';
@@ -78667,7 +78164,7 @@ function secSig(d) {
 
 function subName(t) {
 	t = String(t || '').trim();
-	return t.replace(/[\s\uFE0F]/g, '') === '\uD83C\uDF28VPN' ? 'StressKVN' : t;
+	return t;
 }
 
 function dnsLabel(d) {
@@ -88414,7 +87911,6 @@ var ROUTES = [
 	{ id: 'pages', title: 'Компоненты панели', sub: 'Страницы панели и их размер', icon: 'layers', group: 'Сервис', view: 'system', part: 'pages' },
 	{ id: 'openwrt', title: 'Настройка OpenWrt', sub: 'Время, Wi-Fi и другие настройки', icon: 'sliders', group: 'Сервис' },
 	{ id: 'cleanup', title: 'Очистка и удаление', sub: 'Освобождение места и удаление', icon: 'trash', group: 'Сервис', view: 'system', part: 'cleanup' },
-	{ id: 'thanks', title: 'Спасибо и поддержка', sub: 'Автор и поддержка проекта', icon: 'heart', group: 'Сервис' },
 	{ id: 'sysinfo', title: 'Системная информация', sub: 'Отчёт о роутере и сети', icon: 'info', group: 'Сервис', view: 'system', part: 'sysinfo' }
 ];
 
@@ -89079,12 +88575,6 @@ function buildShell() {
 		E('button', { 'class': 'zmw-icon-btn zmw-burger', 'type': 'button', 'aria-label': 'Меню', 'click': openDrawer }, [ icon('menu') ]),
 		E('div', { 'class': 'zmw-titles' }, [ titleEl, subEl ]),
 		E('div', { 'class': 'zmw-top-actions' }, [
-			E('a', { 'class': 'zmw-icon-btn zmw-link-btn zmw-link-kvn', 'href': 'http://stresskvn.lol/', 'target': '_blank', 'rel': 'noreferrer', 'title': 'StressKVN — умный VPN для стабильного доступа в любых условиях.' }, [
-				icon('rocket'), E('span', { 'class': 'zmw-lbl-full' }, [ E('span', { 'class': 'zmw-kvn-l1' }, [ 'StressKVN — лучший VPN' ]), E('span', { 'class': 'zmw-kvn-l2' }, [ 'обход белых списков · телефон, ПК, роутер' ]) ]), E('span', { 'class': 'zmw-lbl-short' }, [ 'StressKVN' ])
-			]),
-			E('a', { 'class': 'zmw-icon-btn zmw-link-btn zmw-link-tg', 'href': 'https://t.me/stressozz_manager', 'target': '_blank', 'rel': 'noreferrer', 'title': 'Сообщество Telegram' }, [
-				icon('telegram'), E('span', { 'class': 'zmw-lbl-full' }, [ 'Сообщество Telegram' ]), E('span', { 'class': 'zmw-lbl-short' }, [ 'Telegram' ])
-			]),
 			E('span', { 'class': 'zmw-top-sep' }),
 			E('button', { 'class': 'zmw-icon-btn', 'type': 'button', 'title': 'Обновить страницу', 'click': function (ev) {
 				var b = ev.currentTarget; b.classList.add('zmw-spin'); setTimeout(function () { b.classList.remove('zmw-spin'); }, 700);
@@ -93045,7 +92535,7 @@ ZMW_IP="$(/opt/zapret-manager-luci/backend.sh lan_ip 2>/dev/null || true)"
 for _zm_c in "zms Zapret-Manager.sh" "zmw ZapretManager_LuCI.sh"; do
 	cat > "/usr/bin/${_zm_c%% *}" <<ZM_GET_EOF
 #!/bin/sh
-u="https://raw.githubusercontent.com/StressOzz/Zapret-Manager/main/${_zm_c#* }"
+u="https://raw.githubusercontent.com/teddyxanya/Zapret-Manager/main/${_zm_c#* }"
 ZM_GET_EOF
 	cat >> "/usr/bin/${_zm_c%% *}" <<'ZM_GET_EOF'
 t="/tmp/zm-get.$$.sh"
@@ -93076,7 +92566,6 @@ if [ "$ZM_INST_MODE" = pc ]; then
 	: > /opt/zapret-manager-luci/state/ui.pc
 	_zmi_ok "На роутере — только основа панели, в оперативной памяти: $(du -sk "$_zmi_ui" 2>/dev/null | awk '{ print $1 }') КБ"
 fi
-( /opt/zapret-manager-luci/backend.sh zm_stats_hit ) >/dev/null 2>&1 </dev/null &
 _zm_login_restart() {
 	_zm_sn="/tmp/zm-sessions.$$"; _zm_had=0
 	if [ -x /etc/init.d/rpcd ]; then

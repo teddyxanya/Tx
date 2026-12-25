@@ -1,34 +1,141 @@
 # Tx — панель обхода блокировок и маршрутизации для OpenWrt
 
-Очищенный личный форк [Zapret-Manager](https://github.com/StressOzz/Zapret-Manager) с поддержкой **OpenWrt 25.12 (`apk`)** и **OpenWrt 24.10 (`opkg`)**, без телеметрии, рекламы и лишних медиа-файлов.
+Очищенный личный форк [Zapret-Manager](https://github.com/StressOzz/Zapret-Manager) с поддержкой **OpenWrt 25.12 (`apk`)** и **OpenWrt 24.10 (`opkg`)**, без телеметрии, рекламы и тяжёлых медиа-файлов, дополненный управлением **Dual-DoH (`:5053` + `:5054`)** и **AmneziaWG 3.1 из подписки (`awg0`)** прямо из веб-интерфейса.
+
+---
 
 ## Что внутри
 
-- **Mixomo (`Mihomo` + `MagiTrickle` + `hev-socks5-tunnel` + `Zashboard` / `MetaCubeXD`)** — политическая маршрутизация и прокси-ядро Mihomo (VLESS Reality/XHTTP/gRPC/WS, Hysteria2, TrustTunnel, WireGuard/AWG) с исправленным `sed` для `hev-socks5-tunnel`.
-- **AmneziaWG 3.1** — установка предсобранных модулей ядра и утилит из `2Grey/awg-openwrt` (`.apk` / `.ipk`).
-- **Zapret / Zapret2** — DPI-обход, в CLI-версии переведён на актуальные релизы `alex0310/zapret2-openwrt` (`25.12` `apk` / `24.10` `ipk`).
-- **Steer (`splify2/steer`)** и **Forkozz (`sing-box` / `netshift`)** — альтернативные движки маршрутизации.
-- **DoH / DNS** — шифрованный DNS и управление списками доменов/хостов.
-- **LuCI + Web UI** — веб-интерфейс в LuCI (`Службы → Tx`) и автономная веб-панель.
+- **LuCI + Web UI (`Службы → Tx` и автономная веб-панель на `:7788`)** — единая панель управления всеми сервисами.
+- **Dual-DoH (Основной `:5053` + Smart DNS `:5054`)** — встроенная карточка в `Tx → DNS over HTTPS` с индикаторами обоих портов, счётчиком доменов Smart DNS, редактированием обоих URL без сброса `dnsmasq` и кнопкой обновления списка доменов.
+- **AmneziaWG 3.1 из подписки (`awg0`)** — встроенная карточка в `Tx → AmneziaWG` для обновления списка узлов из подписки и переключения ядерного туннеля `awg0` в 1 клик с контролем времени `handshake`.
+- **Mixomo (`Mihomo` + `Zashboard` / `MetaCubeXD` + `MagiTrickle` + `hev-socks5-tunnel`)** — политическая маршрутизация и прокси-ядро (VLESS Reality/XHTTP/gRPC/WS, Hysteria2, TrustTunnel, WireGuard/AWG).
+- **Zapret / Zapret2**, **Steer (`splify2/steer`)**, **Forkozz (`sing-box`)**, **sTGWS** — модули DPI-обхода и альтернативные движки маршрутизации.
 
-## Отличия от upstream
-
+### Отличия от upstream
 - Полностью вырезана телеметрия (`ZM_STATS_URL`, `/hit`, `/count`, `/geo`).
-- Удалены рекламные баннеры, донат-ссылки, промо-ссылки Telegram, страница благодарностей и экран EULA.
-- Удалены тяжёлые неиспользуемые ассеты (`docs/`, `wait.mp4`, старые конфиги — репозиторий уменьшен на ~62%).
-- Исправлен баг `sed` в `files/Mixomo/mixomo_openwrt_install.sh` и обновлены версии/источник Zapret2 в `Zapret-Manager.sh`.
+- Удалены рекламные баннеры, донат-ссылки, промо-ссылки, экран EULA и лишние медиа-файлы (~62% веса репозитория).
+- Исправлен баг `sed` для `/etc/config/hev-socks5-tunnel` в `files/Mixomo/mixomo_openwrt_install.sh`.
+- Исправлена детекция статуса `https-dns-proxy` в `doh_status` (учитывает `pidof https-dns-proxy` при работе Dual-DoH).
+- В CLI-версии `Zapret-Manager.sh` обновлены версии и источник Zapret2 (`alex0310/zapret2-openwrt`).
 
-## Установка на OpenWrt
+---
+
+## Быстрая установка на OpenWrt
+
+> **Важно:** Не используйте `sh -c "$(wget -qO- ...)"` — `ZapretManager_LuCI.sh` весит ~5.3 МБ и превышает лимит `ARG_MAX` в OpenWrt `ash`. Скачивайте во временный файл `/tmp/tx.sh`.
 
 ### LuCI + Web UI (рекомендуется)
 ```sh
 wget -qO /tmp/tx.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/ZapretManager_LuCI.sh && sh /tmp/tx.sh && rm -f /tmp/tx.sh
 ```
+После установки панель доступна:
+- В LuCI: `http://<ROUTER_IP>/` → **Службы → Tx**
+- Автономный Web UI: `http://<ROUTER_IP>:7788/`
 
 ### CLI (SSH-меню)
 ```sh
 wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zapret-Manager.sh && sh /tmp/tx-cli.sh && rm -f /tmp/tx-cli.sh
 ```
+
+---
+
+## Пошаговая настройка всех компонентов
+
+### 1. AmneziaWG 3.1 (`awg0`) и переключение узлов из подписки
+
+1. **Установите пакеты AmneziaWG 3.1** из [`2Grey/awg-openwrt`](https://github.com/2Grey/awg-openwrt/releases) (строго под версию вашей прошивки и архитектуру, например `v25.12.7` для `aarch64_cortex-a53_mediatek_filogic`):
+   ```sh
+   apk add --allow-untrusted \
+     /tmp/kmod-amneziawg_*.apk \
+     /tmp/amneziawg-tools_*.apk \
+     /tmp/luci-proto-amneziawg_*.apk \
+     /tmp/luci-i18n-amneziawg-ru_*.apk
+   ```
+   Проверьте загрузку модуля ядра: `lsmod | grep amneziawg` и `awg --version`.
+2. **Установите скрипт синхронизации `/etc/awg3_sync.sh`** (`chmod +x /etc/awg3_sync.sh`), который поддерживает три режима:
+   - `sh /etc/awg3_sync.sh --refresh` — забирает список AWG 3.1 узлов из подписки в `/etc/awg3_nodes.yaml` (`chmod 600`);
+   - `sh /etc/awg3_sync.sh --list` — выводит доступные узлы по одному в строке;
+   - `sh /etc/awg3_sync.sh "<имя узла>"` — применяет параметры AWG 3.1 к интерфейсу UCI `network.awg0`, сохраняет имя узла в `network.awg0.description`, выполняет `ifup awg0` и проверяет `handshake`.
+3. **Управляйте туннелем в 1 клик из UI:** откройте **Tx → AmneziaWG → «AWG 3.1 из подписки (awg0)»**, нажмите **«Обновить список»**, выберите нужный сервер из выпадающего списка и нажмите **«Переключить узел»**.
+
+---
+
+### 2. Mixomo (`Mihomo` + `Zashboard` + `MagiTrickle` + `hev-socks5-tunnel`)
+
+1. Установите **Mixomo** через **Tx → Mixomo → Установить** (или `files/Mixomo/mixomo_openwrt_install.sh`).
+2. Проверьте версию ядра: `mihomo -v` (нужна **`>= v1.19.36`** для нативных `trusttunnel`, `vless xhttp`, `hysteria2`).
+3. Настройте **`/etc/mihomo/config.yaml`**:
+   - **`routing-mark: 1073741824`** (`0x40000000`) — обязательно, чтобы исходящий трафик Mihomo не попадал в `Zapret2` (`NFQUEUE 300`).
+   - **`dns.enhanced-mode: redir-host`** — для корректной совместной работы с `MagiTrickle` + `hev-socks5-tunnel` (без `fake-ip`).
+   - **Две подписки в `proxy-providers`:**
+     ```yaml
+     proxy-providers:
+       sub-eu:
+         type: http
+         url: "<SUB_URL>"
+         path: ./proxy-providers/sub_eu.yaml
+         interval: 3600
+         health-check: { enable: true, url: "https://www.gstatic.com/generate_204", interval: 300 }
+       sub-e0f:
+         type: http
+         url: "https://<YOUR_SUB_DOMAIN>/mihomo?token=<SUB_TOKEN>&awg=0"
+         path: ./proxy-providers/sub_e0f.yaml
+         interval: 3600
+         exclude-type: "wireguard"
+         health-check: { enable: true, url: "https://www.gstatic.com/generate_204", interval: 300 }
+     ```
+     Параметр `exclude-type: "wireguard"` убирает дубликаты WireGuard из Zashboard, так как ядерный `awg0` подключается отдельным исходящим прокси:
+     ```yaml
+     proxies:
+       - name: "🛡️ Kernel AWG0"
+         type: direct
+         interface-name: awg0
+     ```
+4. Примените конфиг и перезапустите ядро:
+   ```sh
+   mihomo -t -f /etc/mihomo/config.yaml && /etc/init.d/mihomo restart
+   ```
+5. Откройте **Zashboard**: `http://<ROUTER_IP>:9090/ui/` (при необходимости введите API-секрет из поля `secret` в `/etc/mihomo/config.yaml`).
+
+---
+
+### 3. Dual-DoH (`:5053` Основной DoH + `:5054` Smart DNS)
+
+Схема разделяет обычный DNS (быстрый чистый DoH на `127.0.0.1:5053`, например Yandex DoH) и Smart DNS (на `127.0.0.1:5054`) для точечного списка доменов через `dnsmasq`:
+
+1. Установите `https-dns-proxy` и откройте **Tx → DNS over HTTPS → «Dual-DoH (Основной :5053 + Smart DNS :5054)»**.
+2. Впишите оба адреса и нажмите **«Сохранить Dual-DoH»**:
+   - **Основной DoH (`:5053`):** `https://common.dot.dns.yandex.net/dns-query` (или любой другой DoH-сервер).
+   - **Smart DNS DoH (`:5054`):** `https://<SMARTDNS_DOH_HOST>/dns-query/<SMARTDNS_TOKEN>`.
+   Панель обновит `@https-dns-proxy[0]` и `@https-dns-proxy[1]` и перезапустит `https-dns-proxy` + `dnsmasq`, не трогая соседний инстанс и конфиги в `/etc/dnsmasq.d/`.
+3. Установите скрипт обновления доменов `/etc/smartdns_eof_update.sh` (`chmod +x /etc/smartdns_eof_update.sh`), который формирует `/etc/dnsmasq.d/smartdns_eof.conf` (`server=/<domain>/127.0.0.1#5054`), и добавьте его в cron (`crontab -e`):
+   ```cron
+   30 4 * * * /etc/smartdns_eof_update.sh >/dev/null 2>&1
+   ```
+4. В любой момент нажимайте **«Обновить список Smart DNS»** прямо в карточке Dual-DoH — отобразится актуальное количество доменов.
+
+---
+
+### 4. Zapret2 и MagiTrickle: важные правила совместимости
+
+- **Hardware / Software Flow Offloading должен быть ВЫКЛЮЧЕН** (`uci show firewall | grep offload`), иначе пакеты обходят `nftables`/`NFQUEUE` и **Zapret2** / **MagiTrickle** перестают перехватывать трафик.
+- **При использовании Smart DNS (`:5054`)** отключите в **MagiTrickle** пересекающиеся группы (например, стриминговые/AI-домены, которые вы уже разруливаете через Smart DNS), чтобы трафик не уходил по двойному кругу в `hev-socks5-tunnel`.
+- Если установлен **sTGWS** (TG WS Proxy), направляйте домены Telegram в `DIRECT` в Mihomo — перехват Telegram возьмёт на себя локальный прокси.
+
+---
+
+## Обновление форка из upstream
+
+Чтобы подтянуть новые исправления из оригинального репозитория `StressOzz/Zapret-Manager`:
+```sh
+git remote add upstream https://github.com/StressOzz/Zapret-Manager.git   # один раз
+git fetch upstream
+git merge upstream/main
+```
+После слияния проверьте синтаксис всех скриптов (`sh -n`) и отсутствие телеметрии/рекламы перед `git push origin main`.
+
+---
 
 ## Лицензия
 

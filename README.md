@@ -22,12 +22,12 @@
 
 ### LuCI + Web UI (рекомендуется)
 ```sh
-sh -c "$(wget -qO- https://raw.githubusercontent.com/teddyxanya/Tx/main/ZapretManager_LuCI.sh)"
+wget -qO /tmp/tx.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/ZapretManager_LuCI.sh && sh /tmp/tx.sh && rm -f /tmp/tx.sh
 ```
 
 ### CLI (SSH-меню)
 ```sh
-sh -c "$(wget -qO- https://raw.githubusercontent.com/teddyxanya/Tx/main/Zapret-Manager.sh)"
+wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zapret-Manager.sh && sh /tmp/tx-cli.sh && rm -f /tmp/tx-cli.sh
 ```
 
 ## Лицензия

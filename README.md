@@ -85,12 +85,24 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
          exclude-type: "wireguard"
          health-check: { enable: true, url: "https://www.gstatic.com/generate_204", interval: 300 }
      ```
-     Параметр `exclude-type: "wireguard"` убирает дубликаты WireGuard из Zashboard, так как ядерный `awg0` подключается отдельным исходящим прокси:
+     Параметр `exclude-type: "wireguard"` убирает дубликаты WireGuard из Zashboard, так как ядерный `awg0` подключается отдельным исходящим прокси и участвует в автовыборе `⚡ AUTO-SPEED` наравне с TrustTunnel, Hysteria2 и VLESS:
      ```yaml
      proxies:
        - name: "🛡️ Kernel AWG0"
          type: direct
          interface-name: awg0
+
+     proxy-groups:
+       - name: "⚡ AUTO-SPEED"
+         type: url-test
+         url: "https://www.gstatic.com/generate_204"
+         interval: 300
+         tolerance: 50
+         proxies:
+           - "🛡️ Kernel AWG0"
+         use:
+           - sub-eu
+           - sub-e0f
      ```
 4. Примените конфиг и перезапустите ядро:
    ```sh
@@ -100,7 +112,20 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
 
 ---
 
-### 3. Dual-DoH (`:5053` Основной DoH + `:5054` Smart DNS)
+### 3. Tailscale + Shadowrocket (удалённый доступ и прокси с телефона)
+
+1. Включите **Tailscale** через **Tx → Tailscale** (или `apk add tailscale`), авторизуйте роутер и включите **Exit Node** (`tailscale up --advertise-routes=192.168.1.0/24 --advertise-exit-node --accept-dns=false`), добавив интерфейс `tailscale` в зону `lan` firewall.
+2. **Подключение со смартфона (iPhone / Shadowrocket):**
+   - **Вариант A (Shadowrocket через Mihomo роутера):** при включённом Tailscale добавьте в Shadowrocket прокси **SOCKS5** или **HTTP** с адресом `<TAILSCALE_ROUTER_IP>` и портом **`7890`** (без авторизации) — трафик пойдёт через группы и правила Mihomo роутера.
+   - **Вариант B (весь трафик через роутер):** выберите роутер как **Exit Node** в приложении Tailscale.
+3. **Удалённое управление панелями по Tailscale:**
+   - LuCI: `http://<TAILSCALE_ROUTER_IP>/`
+   - Tx Web UI: `http://<TAILSCALE_ROUTER_IP>:7788/`
+   - Zashboard: `http://<TAILSCALE_ROUTER_IP>:9090/ui/`
+
+---
+
+### 4. Dual-DoH (`:5053` Основной DoH + `:5054` Smart DNS)
 
 Схема разделяет обычный DNS (быстрый чистый DoH на `127.0.0.1:5053`, например Yandex DoH) и Smart DNS (на `127.0.0.1:5054`) для точечного списка доменов через `dnsmasq`:
 
@@ -117,7 +142,7 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
 
 ---
 
-### 4. Zapret2 и MagiTrickle: важные правила совместимости
+### 5. Zapret2 и MagiTrickle: важные правила совместимости
 
 - **Hardware / Software Flow Offloading должен быть ВЫКЛЮЧЕН** (`uci show firewall | grep offload`), иначе пакеты обходят `nftables`/`NFQUEUE` и **Zapret2** / **MagiTrickle** перестают перехватывать трафик.
 - **При использовании Smart DNS (`:5054`)** отключите в **MagiTrickle** пересекающиеся группы (например, стриминговые/AI-домены, которые вы уже разруливаете через Smart DNS), чтобы трафик не уходил по двойному кругу в `hev-socks5-tunnel`.

@@ -1424,7 +1424,7 @@ main() {
     install_magitrickle || step_fail
 ###################################################################################################
 CONFIG_PATH="/etc/magitrickle/state/config.yaml"
-confGIT="https://raw.githubusercontent.com/teddyxanya/Zapret-Manager/refs/heads/main/files/MagiTrickle/configAD.yaml"
+confGIT="https://raw.githubusercontent.com/teddyxanya/Tx/refs/heads/main/files/MagiTrickle/configAD.yaml"
 
 echo "Установка списка для MagiTrickle"
 

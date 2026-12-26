@@ -9,7 +9,7 @@
 - **LuCI + Web UI (`Службы → Tx` и автономная веб-панель на `:7788`)** — единая панель управления всеми сервисами.
 - **Dual-DoH (Основной `:5053` + Smart DNS `:5054`)** — встроенная карточка в `Tx → DNS over HTTPS` с индикаторами обоих портов, счётчиком доменов Smart DNS, редактированием обоих URL без сброса `dnsmasq` и кнопкой обновления списка доменов.
 - **AmneziaWG 3.1 из подписки (`awg0`)** — встроенная карточка в `Tx → AmneziaWG` для обновления списка узлов из подписки и переключения ядерного туннеля `awg0` в 1 клик с контролем времени `handshake`.
-- **Mixomo (`Mihomo` + `Zashboard` / `MetaCubeXD` + `MagiTrickle` + `hev-socks5-tunnel`)** — политическая маршрутизация и прокси-ядро (VLESS Reality/XHTTP/gRPC/WS, Hysteria2, TrustTunnel, WireGuard/AWG).
+- **Mixomo (`Mihomo` + `Zashboard` / `MetaCubeXD` + `MagiTrickle` + `hev-socks5-tunnel`)** — политическая маршрутизация, встроенный **редактор `/etc/mihomo/config.yaml`** прямо в `Tx → Mixomo` (с автопроверкой `mihomo -t`, созданием `.bak` и перезапуском) и прокси-ядро с нативной поддержкой **AmneziaWG 3.1** (`version: 3`, `kebab-case`: `header-protection-key`, `content-padding-addition`, `random-trailers`, `disable-cookies`), VLESS Reality/XHTTP/gRPC/WS, Hysteria2 и TrustTunnel.
 - **Zapret / Zapret2**, **Steer (`splify2/steer`)**, **Forkozz (`sing-box`)**, **sTGWS** — модули DPI-обхода и альтернативные движки маршрутизации.
 
 ### Отличия от upstream
@@ -64,8 +64,8 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
 ### 2. Mixomo (`Mihomo` + `Zashboard` + `MagiTrickle` + `hev-socks5-tunnel`)
 
 1. Установите **Mixomo** через **Tx → Mixomo → Установить** (или `files/Mixomo/mixomo_openwrt_install.sh`).
-2. Проверьте версию ядра: `mihomo -v` (нужна **`>= v1.19.36`** для нативных `trusttunnel`, `vless xhttp`, `hysteria2`).
-3. Настройте **`/etc/mihomo/config.yaml`**:
+2. Проверьте версию ядра: `mihomo -v` (нужна **`>= v1.19.36`** для нативных `trusttunnel`, `vless xhttp`, `hysteria2` и **нативного AmneziaWG 3.1** с `kebab-case`-ключами в `amnezia-wg-option`: `version: 3`, `header-protection-key`, `content-padding-addition`, `random-trailers`, `disable-cookies`).
+3. Настройте **`/etc/mihomo/config.yaml`** (удобно править прямо в **`Tx → Mixomo → Редактор /etc/mihomo/config.yaml`** с автопроверкой `mihomo -t` перед сохранением):
    - **`routing-mark: 1073741824`** (`0x40000000`) — обязательно, чтобы исходящий трафик Mihomo не попадал в `Zapret2` (`NFQUEUE 300`).
    - **`dns.enhanced-mode: redir-host`** — для корректной совместной работы с `MagiTrickle` + `hev-socks5-tunnel` (без `fake-ip`).
    - **Две подписки в `proxy-providers`:**

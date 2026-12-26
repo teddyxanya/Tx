@@ -9,7 +9,7 @@
 - **LuCI + Web UI (`Службы → Tx` и автономная веб-панель на `:7788`)** — единая панель управления всеми сервисами.
 - **Dual-DoH (Основной `:5053` + Smart DNS `:5054`)** — встроенная карточка в `Tx → DNS over HTTPS` с индикаторами обоих портов, счётчиком доменов Smart DNS, редактированием обоих URL без сброса `dnsmasq` и кнопкой обновления списка доменов.
 - **AmneziaWG 3.1 из подписки (`awg0`)** — встроенная карточка в `Tx → AmneziaWG` для обновления списка узлов из подписки и переключения ядерного туннеля `awg0` в 1 клик с контролем времени `handshake`.
-- **Mixomo (`Mihomo` + `Zashboard` / `MetaCubeXD` + `MagiTrickle` + `hev-socks5-tunnel`)** — политическая маршрутизация, встроенный **редактор `/etc/mihomo/config.yaml`** прямо в `Tx → Mixomo` (с автопроверкой `mihomo -t`, созданием `.bak` и перезапуском) и прокси-ядро с нативной поддержкой **AmneziaWG 3.1** (`version: 3`, `kebab-case`: `header-protection-key`, `content-padding-addition`, `random-trailers`, `disable-cookies`), VLESS Reality/XHTTP/gRPC/WS, Hysteria2 и TrustTunnel.
+- **Mixomo (`Mihomo` + `Zashboard` / `MetaCubeXD` + `MagiTrickle` + `hev-socks5-tunnel`)** — политическая маршрутизация, встроенная вкладка **«Конфигурация Mihomo»** в `Tx → Mixomo` и прокси-ядро с нативной поддержкой **AmneziaWG 3.1** (`version: 3`, `kebab-case`: `header-protection-key`, `content-padding-addition`, `random-trailers`, `disable-cookies`), VLESS Reality/XHTTP/gRPC/WS, Hysteria2 и TrustTunnel без необходимости поднимать отдельный ядерный `awg0`.
 - **Zapret / Zapret2**, **Steer (`splify2/steer`)**, **Forkozz (`sing-box`)**, **sTGWS** — модули DPI-обхода и альтернативные движки маршрутизации.
 
 ### Отличия от upstream
@@ -65,32 +65,24 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
 
 1. Установите **Mixomo** через **Tx → Mixomo → Установить** (или `files/Mixomo/mixomo_openwrt_install.sh`).
 2. Проверьте версию ядра: `mihomo -v` (нужна **`>= v1.19.36`** для нативных `trusttunnel`, `vless xhttp`, `hysteria2` и **нативного AmneziaWG 3.1** с `kebab-case`-ключами в `amnezia-wg-option`: `version: 3`, `header-protection-key`, `content-padding-addition`, `random-trailers`, `disable-cookies`).
-3. Настройте **`/etc/mihomo/config.yaml`** (удобно править прямо в **`Tx → Mixomo → Редактор /etc/mihomo/config.yaml`** с автопроверкой `mihomo -t` перед сохранением):
+3. Настройте **`/etc/mihomo/config.yaml`** (удобно править во встроенной вкладке **`Tx → Mixomo → Конфигурация Mihomo`**):
    - **`routing-mark: 1073741824`** (`0x40000000`) — обязательно, чтобы исходящий трафик Mihomo не попадал в `Zapret2` (`NFQUEUE 300`).
    - **`dns.enhanced-mode: redir-host`** — для корректной совместной работы с `MagiTrickle` + `hev-socks5-tunnel` (без `fake-ip`).
-   - **Две подписки в `proxy-providers`:**
+   - **Две подписки в `proxy-providers` (с нативным AmneziaWG 3.1 `&awg=1` — отдельный ядерный `awg0` не требуется):**
      ```yaml
      proxy-providers:
        sub-eu:
          type: http
          url: "<SUB_URL>"
-         path: ./proxy-providers/sub_eu.yaml
+         path: ./proxy_providers/sub_eu.yaml
          interval: 3600
          health-check: { enable: true, url: "https://www.gstatic.com/generate_204", interval: 300 }
        sub-e0f:
          type: http
-         url: "https://<YOUR_SUB_DOMAIN>/mihomo?token=<SUB_TOKEN>&awg=0"
-         path: ./proxy-providers/sub_e0f.yaml
-         interval: 3600
-         exclude-type: "wireguard"
+         url: "https://<YOUR_SUB_DOMAIN>/mihomo?token=<SUB_TOKEN>&awg=1"
+         path: ./proxy_providers/sub_e0f.yaml
+         interval: 1800
          health-check: { enable: true, url: "https://www.gstatic.com/generate_204", interval: 300 }
-     ```
-     Параметр `exclude-type: "wireguard"` убирает дубликаты WireGuard из Zashboard, так как ядерный `awg0` подключается отдельным исходящим прокси и участвует в автовыборе `⚡ AUTO-SPEED` наравне с TrustTunnel, Hysteria2 и VLESS:
-     ```yaml
-     proxies:
-       - name: "🛡️ Kernel AWG0"
-         type: direct
-         interface-name: awg0
 
      proxy-groups:
        - name: "⚡ AUTO-SPEED"
@@ -98,11 +90,17 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
          url: "https://www.gstatic.com/generate_204"
          interval: 300
          tolerance: 50
-         proxies:
-           - "🛡️ Kernel AWG0"
          use:
            - sub-eu
            - sub-e0f
+       - name: "🛡️ AmneziaWG 3.1"
+         type: url-test
+         url: "https://www.gstatic.com/generate_204"
+         interval: 300
+         tolerance: 50
+         use:
+           - sub-e0f
+         filter: "(?i)AWG"
      ```
 4. Примените конфиг и перезапустите ядро:
    ```sh

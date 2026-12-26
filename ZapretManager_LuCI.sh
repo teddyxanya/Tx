@@ -5876,46 +5876,6 @@ _mt_installed_ver() {
 }
 _tgws_latest() { curl -fsSL --connect-timeout 4 --max-time 6 "$TGWS_VERSION_URL" 2>/dev/null | tr -d ' \t\r\n' | grep -E '^[vV]?[0-9]+(\.[0-9]+)+$'; }
 
-mixomo_cfg_get() {
-	local f="${MIHOMO_CONF:-/etc/mihomo/config.yaml}" sz mtime
-	[ -f "$f" ] || { echo '{"error":"Файл /etc/mihomo/config.yaml не найден"}'; return 1; }
-	sz="$(wc -c < "$f" | tr -d ' ')"
-	if [ "${sz:-0}" -gt 262144 ]; then
-		printf '{"error":"Файл слишком большой для веб-редактора (%s байт)","size":%s}\n' "$sz" "$sz"
-		return 1
-	fi
-	mtime="$(date -r "$f" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo '')"
-	printf '{"ok":true,"path":"%s","size":%s,"mtime":"%s","content":"%s"}\n' \
-		"$(esc "$f")" "${sz:-0}" "$(esc "$mtime")" "$(esc_ml "$(cat "$f")")"
-}
-
-mixomo_cfg_save() {
-	local f="${MIHOMO_CONF:-/etc/mihomo/config.yaml}" tmp="/tmp/mihomo_test.yaml" content out rc sz mtime
-	content="$(printf '%s' "$1" | tr -d '\r' | sed "1s/^$(printf '\357\273\277')//")"
-	[ -n "$(printf '%s' "$content" | tr -d ' \t\n')" ] || { echo '{"error":"Пустой конфиг — сохранение отменено"}'; return 1; }
-	printf '%s\n' "$content" > "$tmp" 2>/dev/null || { echo '{"error":"Не удалось записать /tmp/mihomo_test.yaml"}'; return 1; }
-	if [ -x /usr/bin/mihomo ]; then
-		out="$(_zm_run 25 /usr/bin/mihomo -t -d /etc/mihomo -f "$tmp" 2>&1)"
-		rc=$?
-		if [ "$rc" -ne 0 ]; then
-			rm -f "$tmp"
-			printf '{"error":"Проверка mihomo -t не пройдена — рабочий конфиг не изменён","details":"%s"}\n' "$(esc_ml "$out")"
-			return 1
-		fi
-	fi
-	[ -f "$f" ] && cp -f "$f" "${f}.bak" 2>/dev/null
-	if ! mv -f "$tmp" "$f" 2>/dev/null; then
-		rm -f "$tmp"
-		echo '{"error":"Не удалось сохранить /etc/mihomo/config.yaml"}'
-		return 1
-	fi
-	chmod 0600 "$f" 2>/dev/null || true
-	[ -x /etc/init.d/mihomo ] && _zm_run 25 /etc/init.d/mihomo restart >/dev/null 2>&1
-	sz="$(wc -c < "$f" | tr -d ' ')"
-	mtime="$(date -r "$f" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo '')"
-	printf '{"ok":true,"size":%s,"mtime":"%s"}\n' "${sz:-0}" "$(esc "$mtime")"
-}
-
 mixomo_status() {
 	local mihomo="not_installed" mihomo_running="false" mihomo_ver="" mihomo_latest=""
 	local magitrickle="not_installed" magitrickle_running="false" mt_ver="" mt_latest=""
@@ -11054,8 +11014,6 @@ case "$cmd" in
 	zm_changelog_sync)                    _zm_cl_sync ;;
 	str_refresh)                          str_refresh ;;
 	mixomo_status)                        mixomo_status ;;
-	mixomo_cfg_get)                       mixomo_cfg_get ;;
-	mixomo_cfg_save)                      mixomo_cfg_save "$1" ;;
 	mixomo_action)                        mixomo_action "$1" ;;
 	mixomo_config_get)                    mixomo_config_get ;;
 	mixomo_config_set)                    mixomo_config_set "$1" ;;
@@ -52409,8 +52367,6 @@ list_methods() {
 	json_add_object "zm_stats_geo";            json_close_object
 	json_add_object "zm_changelog_seen";       json_close_object
 	json_add_object "mixomo_status";           json_close_object
-	json_add_object "mixomo_cfg_get";          json_close_object
-	json_add_object "mixomo_cfg_save";         json_add_string "content" "string"; json_close_object
 	json_add_object "mixomo_action";           json_add_string "action" "string"; json_close_object
 	json_add_object "mixomo_config_get";       json_close_object
 	json_add_object "mixomo_config_set";       json_add_string "content" "string"; json_close_object
@@ -52638,8 +52594,6 @@ call_method() {
 		zm_stats_geo)            "$BACKEND" zm_stats_geo ;;
 		zm_changelog_seen)       "$BACKEND" zm_changelog_seen ;;
 		mixomo_status)           "$BACKEND" mixomo_status ;;
-		mixomo_cfg_get)          "$BACKEND" mixomo_cfg_get ;;
-		mixomo_cfg_save)         json_get_var content content; printf '%s' "$content" | "$BACKEND" mixomo_cfg_save @stdin ;;
 		mixomo_action)           json_get_var action action; "$BACKEND" mixomo_action "$action" ;;
 		mixomo_config_get)       "$BACKEND" mixomo_config_get ;;
 		mixomo_config_set)       json_get_var content content; printf '%s' "$content" | "$BACKEND" mixomo_config_set @stdin ;;
@@ -52786,7 +52740,6 @@ cat > '/usr/share/rpcd/acl.d/luci-app-zapret-manager.json' << 'ZM_INSTALLER_EOF'
 					"purge_scan",
 					"backup_list",
 					"mixomo_status",
-					"mixomo_cfg_get",
 					"mixomo_proxies",
 					"mixomo_config_get",
 					"mixomo_warp_status",
@@ -52915,7 +52868,6 @@ cat > '/usr/share/rpcd/acl.d/luci-app-zapret-manager.json' << 'ZM_INSTALLER_EOF'
 					"zm_changelog_seen",
 					"mixomo_action",
 					"mixomo_config_set",
-					"mixomo_cfg_save",
 					"mixomo_subscription_set",
 					"mixomo_filter_set",
 					"mixomo_magitrickle_list_set",
@@ -53396,8 +53348,6 @@ function zmUpdateFromVersions(d) {
 	return { current: it.installed, latest: it.latest || it.installed, newer: !!it.latest && it.latest !== it.installed };
 }
 var callMixomoStatus = zmDeclare({ object: 'zapret-manager', method: 'mixomo_status', expect: {} });
-var callMixomoCfgGet = zmDeclare({ object: 'zapret-manager', method: 'mixomo_cfg_get', expect: {} });
-var callMixomoCfgSave = zmDeclare({ object: 'zapret-manager', method: 'mixomo_cfg_save', params: ['content'], expect: {} });
 var callMixomoAction = zmDeclare({ object: 'zapret-manager', method: 'mixomo_action', params: ['action'], expect: {} });
 var callMixomoConfigGet = zmDeclare({ object: 'zapret-manager', method: 'mixomo_config_get', expect: {} });
 var callMixomoConfigSet = zmDeclare({ object: 'zapret-manager', method: 'mixomo_config_set', params: ['content'], expect: {} });
@@ -56320,8 +56270,6 @@ return baseclass.extend({
 	zmUpdateNotify: zmUpdateNotify,
 	zmUpdateFromVersions: zmUpdateFromVersions,
 	mixomoStatus: callMixomoStatus,
-	mixomoCfgGet: callMixomoCfgGet,
-	mixomoCfgSave: bigText(callMixomoCfgSave),
 	mixomoAction: callMixomoAction,
 	mixomoConfigGet: callMixomoConfigGet,
 	mixomoConfigSet: bigText(callMixomoConfigSet),
@@ -66054,73 +66002,6 @@ return view.extend({
 		renderWarpStatus(warpData);
 		renderWarpConf(warpData);
 		refreshConfig();
-
-		var yamlCard = E('div', { 'class': 'zm-card' });
-		var yamlOpen = false, yamlBusy = false, yamlMeta = '', yamlErr = '';
-		var yamlArea = E('textarea', {
-			'class': 'cbi-input-textarea',
-			'rows': '18',
-			'spellcheck': 'false',
-			'placeholder': 'Нажмите «Загрузить», чтобы открыть /etc/mihomo/config.yaml',
-			'style': 'width:100%;font-family:monospace;font-size:12px;line-height:1.45;margin:8px 0'
-		});
-		var yamlMetaEl = E('span', { 'class': 'zm-hint', 'style': 'margin-left:8px' }, '');
-		var yamlErrEl = E('pre', { 'class': 'zm-log', 'style': 'display:none;margin-top:8px;white-space:pre-wrap' }, '');
-		var yamlBody = E('div', { 'style': 'display:none;margin-top:10px' });
-		var yamlToggleBtn = E('button', { 'class': 'cbi-button', 'click': function() {
-			yamlOpen = !yamlOpen;
-			yamlBody.style.display = yamlOpen ? '' : 'none';
-			yamlToggleBtn.textContent = yamlOpen ? 'Свернуть' : 'Открыть редактор';
-			if (yamlOpen && !yamlArea.value) loadYamlCfg();
-		} }, 'Открыть редактор');
-		function setYamlErr(msg) {
-			yamlErr = msg || '';
-			yamlErrEl.textContent = yamlErr;
-			yamlErrEl.style.display = yamlErr ? '' : 'none';
-		}
-		function loadYamlCfg() {
-			if (yamlBusy) return;
-			yamlBusy = true; setYamlErr('');
-			zm.mixomoCfgGet().then(function(r) {
-				yamlBusy = false;
-				if (!r || r.error) { setYamlErr((r && r.error) || 'Не удалось загрузить конфиг'); zm.toast((r && r.error) || 'Ошибка загрузки', 'error'); return; }
-				yamlArea.value = r.content || '';
-				yamlMeta = (r.size ? (Math.round(r.size / 1024 * 10) / 10) + ' КБ' : '') + (r.mtime ? ' · ' + r.mtime : '');
-				yamlMetaEl.textContent = yamlMeta;
-				zm.toast('Конфиг /etc/mihomo/config.yaml загружен', 'info');
-			}).catch(function() { yamlBusy = false; zm.toast('Роутер не ответил', 'error'); });
-		}
-		var yamlLoadBtn = E('button', { 'class': 'cbi-button', 'click': loadYamlCfg }, 'Загрузить');
-		var yamlSaveBtn = E('button', { 'class': 'cbi-button cbi-button-positive', 'click': function() {
-			if (yamlBusy) return;
-			if (!yamlArea.value.trim()) { zm.toast('Пустой конфиг — сохранение отменено', 'warning'); return; }
-			yamlBusy = true; setYamlErr('');
-			yamlSaveBtn.disabled = true; yamlSaveBtn.textContent = 'Проверяем (mihomo -t)...';
-			zm.mixomoCfgSave(yamlArea.value).then(function(r) {
-				yamlBusy = false; yamlSaveBtn.disabled = false; yamlSaveBtn.textContent = 'Проверить (mihomo -t) и сохранить';
-				if (!r || r.error) {
-					setYamlErr(((r && r.error) || 'Ошибка проверки') + (r && r.details ? '\n' + r.details : ''));
-					zm.toast((r && r.error) || 'Проверка mihomo -t не пройдена', 'error', 8000);
-					return;
-				}
-				yamlMeta = (r.size ? (Math.round(r.size / 1024 * 10) / 10) + ' КБ' : '') + (r.mtime ? ' · ' + r.mtime : '');
-				yamlMetaEl.textContent = yamlMeta;
-				zm.toast('Конфиг проверен, сохранён (.bak создан) и Mihomo перезапущен', 'info', 6000);
-			}).catch(function() {
-				yamlBusy = false; yamlSaveBtn.disabled = false; yamlSaveBtn.textContent = 'Проверить (mihomo -t) и сохранить';
-				zm.toast('Роутер не ответил', 'error');
-			});
-		} }, 'Проверить (mihomo -t) и сохранить');
-		yamlBody.appendChild(E('p', { 'class': 'zm-hint' }, 'Перед сохранением выполняется /usr/bin/mihomo -t -d /etc/mihomo -f /tmp/mihomo_test.yaml. При ошибке рабочий файл не затрагивается; при успехе создаётся бэкап .bak и перезапускается mihomo.'));
-		yamlBody.appendChild(yamlArea);
-		yamlBody.appendChild(E('div', { 'class': 'zm-actions' }, [ yamlLoadBtn, yamlSaveBtn ]));
-		yamlBody.appendChild(yamlErrEl);
-		yamlCard.appendChild(E('div', { 'style': 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap' }, [
-			E('div', {}, [ E('h3', { 'style': 'display:inline;margin:0' }, 'Редактор /etc/mihomo/config.yaml'), yamlMetaEl ]),
-			yamlToggleBtn
-		]));
-		yamlCard.appendChild(yamlBody);
-		panels.main.appendChild(yamlCard);
 
 		wrap.appendChild(tabBar);
 		TABS.forEach(function(t) { wrap.appendChild(panels[t.id]); });

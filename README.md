@@ -10,6 +10,7 @@
 - **Dual-DoH (Основной `:5053` + Smart DNS `:5054`)** — встроенная карточка в `Tx → DNS over HTTPS` с индикаторами обоих портов, счётчиком доменов Smart DNS, редактированием обоих URL без сброса `dnsmasq` и кнопкой обновления списка доменов.
 - **AmneziaWG 3.1 из подписки (`awg0`)** — встроенная карточка в `Tx → AmneziaWG` для обновления списка узлов из подписки и переключения ядерного туннеля `awg0` в 1 клик с контролем времени `handshake`.
 - **Mixomo (`Mihomo` + `Zashboard` / `MetaCubeXD` + `MagiTrickle` + `hev-socks5-tunnel`)** — политическая маршрутизация, встроенная вкладка **«Конфигурация Mihomo»** в `Tx → Mixomo` и прокси-ядро с нативной поддержкой **AmneziaWG 3.1** (`version: 3`, `kebab-case`: `header-protection-key`, `content-padding-addition`, `random-trailers`, `disable-cookies`), VLESS Reality/XHTTP/gRPC/WS, Hysteria2 и TrustTunnel без необходимости поднимать отдельный ядерный `awg0`.
+- **USB / NAS (`Службы → Tx → USB / NAS`)** — встроенная страница управления внешним USB 3.0 диском (`/mnt/seagate`): прогресс-бар свободного места, кнопки **«Подключить и запустить»** (`/etc/seagate_ready.sh`) и **«Безопасно извлечь»**, статус и прямые ссылки на **Transmission** (`:9091`), **FileBrowser** (`:8085`), **MiniDLNA** (`:8200`, с пересканированием для 4K TV) и **Samba4** (`\\<ROUTER_IP>\Seagate`).
 - **Zapret / Zapret2**, **Steer (`splify2/steer`)**, **Forkozz (`sing-box`)**, **sTGWS** — модули DPI-обхода и альтернативные движки маршрутизации.
 
 ### Отличия от upstream
@@ -153,6 +154,18 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
     - IP-CIDR,<SMARTDNS_PROXY_IP>/32,DIRECT,no-resolve
   ```
 - Если установлен **sTGWS** (TG WS Proxy), направляйте домены Telegram в `DIRECT` в Mihomo — перехват Telegram возьмёт на себя локальный прокси.
+
+---
+
+### 6. USB / NAS (Seagate 4 TB: торренты, облако, SMB и DLNA для 4K TV)
+
+Встроенная страница **`Tx → USB / NAS`** (доступна в LuCI и в Web UI `:7788`) управляет внешним USB 3.0 диском (`/mnt/seagate`) и всеми NAS-сервисами:
+- **Подключение / безопасное извлечение:** кнопка **«Подключить и запустить»** вызывает `/etc/seagate_ready.sh` (монтирует диск, создаёт папки и запускает сервисы); кнопка **«Безопасно извлечь»** корректно останавливает все 4 службы, выполняет `sync` и размонтирует `/mnt/seagate`.
+- **Прямые ссылки (автоматически подстраиваются под LAN IP и Tailscale):**
+  - **Transmission (`http://<ROUTER_IP>:9091/`)** — торрент-клиент с веб-интерфейсом.
+  - **FileBrowser (`http://<ROUTER_IP>:8085/`)** — личное облако и файловый менеджер.
+  - **MiniDLNA (`http://<ROUTER_IP>:8200/`)** — DLNA-сервер для **Sony BRAVIA 4K** и Smart TV (с кнопкой полного пересканирования медиатеки).
+  - **Samba4 (`\\<ROUTER_IP>\Seagate`)** — сетевой диск SMB для Windows/macOS.
 
 ---
 

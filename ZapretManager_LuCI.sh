@@ -5876,6 +5876,98 @@ _mt_installed_ver() {
 }
 _tgws_latest() { curl -fsSL --connect-timeout 4 --max-time 6 "$TGWS_VERSION_URL" 2>/dev/null | tr -d ' \t\r\n' | grep -E '^[vV]?[0-9]+(\.[0-9]+)+$'; }
 
+nas_status() {
+	local mp="/mnt/seagate" mounted=false usb=false ready=false dev="" fstype="" total="" used="" avail="" pct=0
+	local tr_i=false tr_r=false fb_i=false fb_r=false dl_i=false dl_r=false sm_i=false sm_r=false
+	[ -f /etc/seagate_ready.sh ] && ready=true
+	ls /dev/sd[a-z]* >/dev/null 2>&1 && usb=true
+	if { command -v mountpoint >/dev/null 2>&1 && mountpoint -q "$mp"; } || grep -q " $mp " /proc/mounts 2>/dev/null; then
+		mounted=true
+		dev="$(awk -v m="$mp" '$2==m {print $1; exit}' /proc/mounts 2>/dev/null)"
+		fstype="$(awk -v m="$mp" '$2==m {print $3; exit}' /proc/mounts 2>/dev/null)"
+		set -- $(df -h "$mp" 2>/dev/null | awk 'NR==2 {print $2, $3, $4, $5}')
+		total="${1:-}"; used="${2:-}"; avail="${3:-}"; pct="$(printf '%s' "${4:-0}" | tr -cd '0-9')"
+		[ -n "$pct" ] || pct=0
+	fi
+	{ [ -x /etc/init.d/transmission ] || command -v transmission-daemon >/dev/null 2>&1; } && tr_i=true
+	pidof transmission-daemon >/dev/null 2>&1 && tr_r=true
+	{ [ -x /etc/init.d/filebrowser ] || command -v filebrowser >/dev/null 2>&1; } && fb_i=true
+	pidof filebrowser >/dev/null 2>&1 && fb_r=true
+	{ [ -x /etc/init.d/minidlna ] || command -v minidlnad >/dev/null 2>&1; } && dl_i=true
+	pidof minidlnad >/dev/null 2>&1 && dl_r=true
+	{ [ -x /etc/init.d/samba4 ] || command -v smbd >/dev/null 2>&1; } && sm_i=true
+	pidof smbd >/dev/null 2>&1 && sm_r=true
+	printf '{"mounted":%s,"usb_detected":%s,"ready_script":%s,"mountpoint":"%s","device":"%s","fstype":"%s","total":"%s","used":"%s","avail":"%s","use_pct":%s,"services":{"transmission":{"installed":%s,"running":%s},"filebrowser":{"installed":%s,"running":%s},"minidlna":{"installed":%s,"running":%s},"samba4":{"installed":%s,"running":%s}}}\n' \
+		"$mounted" "$usb" "$ready" "$mp" "$(esc "$dev")" "$(esc "$fstype")" "$(esc "$total")" "$(esc "$used")" "$(esc "$avail")" "$pct" \
+		"$tr_i" "$tr_r" "$fb_i" "$fb_r" "$dl_i" "$dl_r" "$sm_i" "$sm_r"
+}
+
+nas_action() {
+	local act="$1" out="" rc=0 mp="/mnt/seagate"
+	case "$act" in
+		mount)
+			[ -f /etc/seagate_ready.sh ] || { echo '{"error":"Скрипт /etc/seagate_ready.sh не найден на роутере"}'; return 1; }
+			out="$(_zm_run 45 sh /etc/seagate_ready.sh 2>&1)"
+			rc=$?
+			;;
+		unmount)
+			for svc in transmission filebrowser minidlna samba4; do
+				[ -x "/etc/init.d/$svc" ] && /etc/init.d/"$svc" stop >/dev/null 2>&1
+			done
+			sync
+			sleep 1
+			if grep -q " $mp " /proc/mounts 2>/dev/null; then
+				out="$(umount "$mp" 2>&1)"
+				rc=$?
+			fi
+			;;
+		restart_transmission)
+			[ -x /etc/init.d/transmission ] || { echo '{"error":"transmission не установлен"}'; return 1; }
+			out="$(_zm_run 25 /etc/init.d/transmission restart 2>&1)"; rc=$?
+			;;
+		stop_transmission)
+			[ -x /etc/init.d/transmission ] && /etc/init.d/transmission stop >/dev/null 2>&1
+			;;
+		restart_filebrowser)
+			[ -x /etc/init.d/filebrowser ] || { echo '{"error":"filebrowser не установлен"}'; return 1; }
+			out="$(_zm_run 25 /etc/init.d/filebrowser restart 2>&1)"; rc=$?
+			;;
+		stop_filebrowser)
+			[ -x /etc/init.d/filebrowser ] && /etc/init.d/filebrowser stop >/dev/null 2>&1
+			;;
+		restart_minidlna)
+			[ -x /etc/init.d/minidlna ] || { echo '{"error":"minidlna не установлен"}'; return 1; }
+			out="$(_zm_run 25 /etc/init.d/minidlna restart 2>&1)"; rc=$?
+			;;
+		stop_minidlna)
+			[ -x /etc/init.d/minidlna ] && /etc/init.d/minidlna stop >/dev/null 2>&1
+			;;
+		rescan_minidlna)
+			[ -x /etc/init.d/minidlna ] || { echo '{"error":"minidlna не установлен"}'; return 1; }
+			/etc/init.d/minidlna stop >/dev/null 2>&1
+			rm -f /mnt/seagate/.minidlna/files.db /var/run/minidlna/files.db /tmp/minidlna/files.db 2>/dev/null
+			out="$(_zm_run 25 /etc/init.d/minidlna start 2>&1)"; rc=$?
+			;;
+		restart_samba4)
+			[ -x /etc/init.d/samba4 ] || { echo '{"error":"samba4 не установлен"}'; return 1; }
+			out="$(_zm_run 25 /etc/init.d/samba4 restart 2>&1)"; rc=$?
+			;;
+		stop_samba4)
+			[ -x /etc/init.d/samba4 ] && /etc/init.d/samba4 stop >/dev/null 2>&1
+			;;
+		*)
+			echo '{"error":"Неизвестное действие USB / NAS"}'
+			return 1
+			;;
+	esac
+	sleep 1
+	if [ "$rc" -ne 0 ]; then
+		printf '{"error":"%s","status":%s}\n' "$(esc "$(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')")" "$(nas_status)"
+		return 1
+	fi
+	printf '{"ok":true,"output":"%s","status":%s}\n' "$(esc "$(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')")" "$(nas_status)"
+}
+
 mixomo_status() {
 	local mihomo="not_installed" mihomo_running="false" mihomo_ver="" mihomo_latest=""
 	local magitrickle="not_installed" magitrickle_running="false" mt_ver="" mt_latest=""
@@ -11014,6 +11106,8 @@ case "$cmd" in
 	zm_changelog_sync)                    _zm_cl_sync ;;
 	str_refresh)                          str_refresh ;;
 	mixomo_status)                        mixomo_status ;;
+	nas_status)                           nas_status ;;
+	nas_action)                           nas_action "$1" ;;
 	mixomo_action)                        mixomo_action "$1" ;;
 	mixomo_config_get)                    mixomo_config_get ;;
 	mixomo_config_set)                    mixomo_config_set "$1" ;;
@@ -52367,6 +52461,8 @@ list_methods() {
 	json_add_object "zm_stats_geo";            json_close_object
 	json_add_object "zm_changelog_seen";       json_close_object
 	json_add_object "mixomo_status";           json_close_object
+	json_add_object "nas_status";              json_close_object
+	json_add_object "nas_action";              json_add_string "act" "string"; json_close_object
 	json_add_object "mixomo_action";           json_add_string "action" "string"; json_close_object
 	json_add_object "mixomo_config_get";       json_close_object
 	json_add_object "mixomo_config_set";       json_add_string "content" "string"; json_close_object
@@ -52594,6 +52690,8 @@ call_method() {
 		zm_stats_geo)            "$BACKEND" zm_stats_geo ;;
 		zm_changelog_seen)       "$BACKEND" zm_changelog_seen ;;
 		mixomo_status)           "$BACKEND" mixomo_status ;;
+		nas_status)              "$BACKEND" nas_status ;;
+		nas_action)              json_get_var act act; "$BACKEND" nas_action "$act" ;;
 		mixomo_action)           json_get_var action action; "$BACKEND" mixomo_action "$action" ;;
 		mixomo_config_get)       "$BACKEND" mixomo_config_get ;;
 		mixomo_config_set)       json_get_var content content; printf '%s' "$content" | "$BACKEND" mixomo_config_set @stdin ;;
@@ -52740,6 +52838,7 @@ cat > '/usr/share/rpcd/acl.d/luci-app-zapret-manager.json' << 'ZM_INSTALLER_EOF'
 					"purge_scan",
 					"backup_list",
 					"mixomo_status",
+					"nas_status",
 					"mixomo_proxies",
 					"mixomo_config_get",
 					"mixomo_warp_status",
@@ -52868,6 +52967,7 @@ cat > '/usr/share/rpcd/acl.d/luci-app-zapret-manager.json' << 'ZM_INSTALLER_EOF'
 					"zm_changelog_seen",
 					"mixomo_action",
 					"mixomo_config_set",
+					"nas_action",
 					"mixomo_subscription_set",
 					"mixomo_filter_set",
 					"mixomo_magitrickle_list_set",
@@ -53029,6 +53129,11 @@ cat > '/usr/share/luci/menu.d/luci-app-zapret-manager.json' << 'ZM_INSTALLER_EOF
 		"title": "Монитор ресурсов",
 		"order": 62,
 		"action": { "type": "view", "path": "zapret-manager/monitor" }
+	},
+	"admin/services/zapret-manager/nas": {
+		"title": "USB / NAS",
+		"order": 63,
+		"action": { "type": "view", "path": "zapret-manager/nas" }
 	}
 }
 ZM_INSTALLER_EOF
@@ -53348,6 +53453,8 @@ function zmUpdateFromVersions(d) {
 	return { current: it.installed, latest: it.latest || it.installed, newer: !!it.latest && it.latest !== it.installed };
 }
 var callMixomoStatus = zmDeclare({ object: 'zapret-manager', method: 'mixomo_status', expect: {} });
+var callNasStatus = zmDeclare({ object: 'zapret-manager', method: 'nas_status', expect: {} });
+var callNasAction = zmDeclare({ object: 'zapret-manager', method: 'nas_action', params: ['act'], expect: {} });
 var callMixomoAction = zmDeclare({ object: 'zapret-manager', method: 'mixomo_action', params: ['action'], expect: {} });
 var callMixomoConfigGet = zmDeclare({ object: 'zapret-manager', method: 'mixomo_config_get', expect: {} });
 var callMixomoConfigSet = zmDeclare({ object: 'zapret-manager', method: 'mixomo_config_set', params: ['content'], expect: {} });
@@ -56270,6 +56377,8 @@ return baseclass.extend({
 	zmUpdateNotify: zmUpdateNotify,
 	zmUpdateFromVersions: zmUpdateFromVersions,
 	mixomoStatus: callMixomoStatus,
+	nasStatus: callNasStatus,
+	nasAction: callNasAction,
 	mixomoAction: callMixomoAction,
 	mixomoConfigGet: callMixomoConfigGet,
 	mixomoConfigSet: bigText(callMixomoConfigSet),
@@ -76944,6 +77053,181 @@ return view.extend({
 ZM_INSTALLER_EOF
 chmod 0644 '/www/luci-static/resources/view/zapret-manager/monitor.js'
 
+cat > '/www/luci-static/resources/view/zapret-manager/nas.js' << 'ZM_INSTALLER_EOF'
+'use strict';
+'require view';
+'require zapret-manager.common as zm';
+var E = (function(raw) { return function() { var a = Array.prototype.slice.call(arguments), i = a.length - 1; if (i >= 1 && (typeof a[i] === 'string' || typeof a[i] === 'number')) a[i] = [ String(a[i]) ]; return raw.apply(null, a); }; })(window.E);
+
+return view.extend({
+	load: function() {
+		zm.injectCss();
+		return zm.nasStatus().catch(function() { return {}; });
+	},
+
+	render: function(initial) {
+		var data = initial || {};
+		var busy = false;
+		var host = window.location.hostname || '192.168.1.1';
+		var wrap = E('div', { 'class': 'zm-wrap' });
+		var diskCard = E('div', { 'class': 'zm-card zm-kv' });
+		var svcWrap = E('div', { 'style': 'display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px' });
+
+		function badge(cls, txt) {
+			return E('span', { 'class': 'zm-badge ' + cls }, txt);
+		}
+
+		function runAct(act, okMsg) {
+			if (busy) return;
+			busy = true;
+			renderAll();
+			zm.nasAction(act).then(function(r) {
+				busy = false;
+				if (!r || r.error) {
+					if (r && r.status) data = r.status;
+					zm.toast((r && r.error) || 'Ошибка выполнения действия', 'error', 8000);
+					renderAll();
+					return;
+				}
+				if (r.status) data = r.status;
+				zm.toast(okMsg || 'Готово', 'info');
+				renderAll();
+			}).catch(function() {
+				busy = false;
+				zm.toast('Роутер не ответил', 'error');
+				renderAll();
+			});
+		}
+
+		function refresh() {
+			if (busy) return;
+			busy = true;
+			renderAll();
+			zm.nasStatus().then(function(r) {
+				busy = false;
+				if (r && !r.error) data = r;
+				renderAll();
+			}).catch(function() {
+				busy = false;
+				zm.toast('Не удалось обновить статус NAS', 'error');
+				renderAll();
+			});
+		}
+
+		function renderDisk() {
+			diskCard.innerHTML = '';
+			diskCard.appendChild(E('h3', {}, 'USB-диск (/mnt/seagate)'));
+			var badges = E('div', { 'class': 'zm-actions', 'style': 'margin-bottom:10px;gap:8px;flex-wrap:wrap' }, [
+				badge(data.mounted ? 'zm-ok' : 'zm-off', data.mounted ? 'Смонтирован' : 'Не смонтирован'),
+				badge(data.usb_detected ? 'zm-info' : 'zm-warn', data.usb_detected ? 'USB-накопитель обнаружен' : 'USB-накопитель не найден')
+			]);
+			if (data.mounted && data.device) badges.appendChild(badge('zm-info', data.device + (data.fstype ? ' · ' + data.fstype : '')));
+			diskCard.appendChild(badges);
+
+			if (data.mounted) {
+				var pct = Math.max(0, Math.min(100, parseInt(data.use_pct, 10) || 0));
+				var barColor = pct > 90 ? '#ef4444' : pct > 75 ? '#f59e0b' : '#22c55e';
+				diskCard.appendChild(E('div', { 'style': 'margin:8px 0 4px;font-size:13px' },
+					'Занято: ' + (data.used || '?') + ' из ' + (data.total || '?') + ' (' + pct + '%) · Свободно: ' + (data.avail || '?')));
+				diskCard.appendChild(E('div', { 'style': 'height:10px;border-radius:6px;background:rgba(127,127,127,.22);overflow:hidden;margin-bottom:12px' }, [
+					E('div', { 'style': 'height:100%;width:' + pct + '%;background:' + barColor + ';transition:width .3s' })
+				]));
+			} else {
+				diskCard.appendChild(E('p', { 'class': 'zm-hint' }, 'Подключите USB 3.0 диск и нажмите «Подключить и запустить» для монтирования /mnt/seagate и старта всех сервисов.'));
+			}
+
+			var mountBtn = E('button', {
+				'class': 'cbi-button cbi-button-positive',
+				'disabled': (busy || !data.ready_script) ? '' : null,
+				'click': function() { runAct('mount', 'Диск подключён и сервисы NAS запущены'); }
+			}, busy ? 'Выполняем...' : 'Подключить и запустить');
+
+			var ejectBtn = E('button', {
+				'class': 'cbi-button cbi-button-negative',
+				'disabled': (busy || !data.mounted) ? '' : null,
+				'click': function() {
+					zm.ask('Остановить Transmission, FileBrowser, MiniDLNA, Samba4 и безопасно извлечь /mnt/seagate?').then(function(ok) {
+						if (ok) runAct('unmount', 'Сервисы остановлены, диск безопасно размонтирован');
+					});
+				}
+			}, 'Безопасно извлечь');
+
+			var refBtn = E('button', {
+				'class': 'cbi-button',
+				'disabled': busy ? '' : null,
+				'click': refresh
+			}, 'Обновить');
+
+			diskCard.appendChild(E('div', { 'class': 'zm-actions' }, [ mountBtn, ejectBtn, refBtn ]));
+		}
+
+		function svcCard(cfg) {
+			var st = (data.services || {})[cfg.key] || {};
+			var card = E('div', { 'class': 'zm-card zm-kv', 'style': 'margin:0' });
+			card.appendChild(E('div', { 'style': 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px' }, [
+				E('h3', { 'style': 'margin:0' }, cfg.title),
+				st.installed
+					? badge(st.running ? 'zm-ok' : 'zm-off', st.running ? 'работает' : 'остановлен')
+					: badge('zm-warn', 'не установлен')
+			]));
+			card.appendChild(E('p', { 'class': 'zm-hint', 'style': 'margin:0 0 10px' }, cfg.desc));
+
+			if (cfg.url) {
+				card.appendChild(E('div', { 'style': 'margin-bottom:10px' }, [
+					E('a', { 'class': 'cbi-button cbi-button-action', 'href': cfg.url, 'target': '_blank', 'rel': 'noreferrer' }, cfg.linkLabel + ' ↗')
+				]));
+			} else if (cfg.smb) {
+				card.appendChild(E('div', { 'style': 'margin-bottom:10px;font-family:monospace;font-size:13px;padding:6px 10px;border-radius:6px;background:rgba(127,127,127,.12)' }, cfg.smb));
+			}
+
+			var acts = [
+				E('button', {
+					'class': 'cbi-button cbi-button-positive',
+					'disabled': (busy || !st.installed) ? '' : null,
+					'click': function() { runAct('restart_' + cfg.key, cfg.title + ' перезапущен'); }
+				}, st.running ? 'Перезапустить' : 'Запустить'),
+				E('button', {
+					'class': 'cbi-button',
+					'disabled': (busy || !st.installed || !st.running) ? '' : null,
+					'click': function() { runAct('stop_' + cfg.key, cfg.title + ' остановлен'); }
+				}, 'Остановить')
+			];
+			if (cfg.rescan) {
+				acts.push(E('button', {
+					'class': 'cbi-button cbi-button-action',
+					'disabled': (busy || !st.installed) ? '' : null,
+					'click': function() { runAct('rescan_minidlna', 'Запущено полное пересканирование медиатеки MiniDLNA'); }
+				}, 'Пересканировать'));
+			}
+			card.appendChild(E('div', { 'class': 'zm-actions' }, acts));
+			return card;
+		}
+
+		function renderServices() {
+			svcWrap.innerHTML = '';
+			var list = [
+				{ key: 'transmission', title: 'Transmission', desc: 'Торрент-клиент с веб-интерфейсом (порт 9091).', url: 'http://' + host + ':9091/', linkLabel: 'Открыть Transmission' },
+				{ key: 'filebrowser', title: 'FileBrowser', desc: 'Личное облако и веб-менеджер файлов (порт 8085).', url: 'http://' + host + ':8085/', linkLabel: 'Открыть FileBrowser' },
+				{ key: 'minidlna', title: 'MiniDLNA (4K TV)', desc: 'DLNA-медиасервер для Sony BRAVIA 4K и Smart TV (порт 8200).', url: 'http://' + host + ':8200/', linkLabel: 'Статус MiniDLNA', rescan: true },
+				{ key: 'samba4', title: 'Samba4 (SMB)', desc: 'Сетевой диск для Windows, macOS и медиаприставок.', smb: '\\\\' + host + '\\Seagate' }
+			];
+			list.forEach(function(item) { svcWrap.appendChild(svcCard(item)); });
+		}
+
+		function renderAll() {
+			renderDisk();
+			renderServices();
+		}
+
+		renderAll();
+		wrap.appendChild(diskCard);
+		wrap.appendChild(svcWrap);
+		return wrap;
+	}
+});
+ZM_INSTALLER_EOF
+chmod 0644 '/www/luci-static/resources/view/zapret-manager/nas.js'
+
 cat > '/www/luci-static/resources/view/zapret-manager/tgproxy.js' << 'ZM_INSTALLER_EOF'
 'use strict';
 'require view';
@@ -88221,6 +88505,7 @@ var ROUTES = [
 	{ id: 'look', title: 'Оформление', sub: 'Тема, цвета, шрифт и фон', icon: 'palette', group: 'Сервис', local: function () { return lookPage(); } },
 	{ id: 'backup', title: 'Резервная копия', sub: 'Сохранение и возврат настроек', icon: 'archive', group: 'Сервис', view: 'system', part: 'backup' },
 	{ id: 'monitor', title: 'Монитор ресурсов', sub: 'Процессор, память и процессы', icon: 'activity', group: 'Сервис' },
+	{ id: 'nas', title: 'USB / NAS', sub: 'Диск, торренты, облако и DLNA', icon: 'archive', group: 'Сервис' },
 	{ id: 'watch', title: 'Фоновые проверки', sub: 'Что роутер проверяет сам', icon: 'clock', group: 'Сервис', view: 'system', part: 'watch' },
 	{ id: 'pages', title: 'Компоненты панели', sub: 'Страницы панели и их размер', icon: 'layers', group: 'Сервис', view: 'system', part: 'pages' },
 	{ id: 'openwrt', title: 'Настройка OpenWrt', sub: 'Время, Wi-Fi и другие настройки', icon: 'sliders', group: 'Сервис' },

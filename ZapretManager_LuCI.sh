@@ -5878,7 +5878,7 @@ _tgws_latest() { curl -fsSL --connect-timeout 4 --max-time 6 "$TGWS_VERSION_URL"
 
 nas_status() {
 	local mp="/mnt/seagate" mounted=false usb=false ready=false dev="" fstype="" total="" used="" avail="" pct=0
-	local tr_i=false tr_r=false ts_i=false ts_r=false fb_i=false fb_r=false dl_i=false dl_r=false sm_i=false sm_r=false
+	local qb_i=false qb_r=false tr_i=false tr_r=false ts_i=false ts_r=false fb_i=false fb_r=false dl_i=false dl_r=false sm_i=false sm_r=false
 	[ -f /etc/seagate_ready.sh ] && ready=true
 	ls /dev/sd[a-z]* >/dev/null 2>&1 && usb=true
 	if { command -v mountpoint >/dev/null 2>&1 && mountpoint -q "$mp"; } || grep -q " $mp " /proc/mounts 2>/dev/null; then
@@ -5889,6 +5889,8 @@ nas_status() {
 		total="${1:-}"; used="${2:-}"; avail="${3:-}"; pct="$(printf '%s' "${4:-0}" | tr -cd '0-9')"
 		[ -n "$pct" ] || pct=0
 	fi
+	{ [ -x /etc/init.d/qbittorrent ] || command -v qbittorrent-nox >/dev/null 2>&1; } && qb_i=true
+	pidof qbittorrent-nox >/dev/null 2>&1 && qb_r=true
 	{ [ -x /etc/init.d/transmission ] || command -v transmission-daemon >/dev/null 2>&1; } && tr_i=true
 	pidof transmission-daemon >/dev/null 2>&1 && tr_r=true
 	{ [ -x /etc/init.d/torrserver ] || command -v torrserver >/dev/null 2>&1; } && ts_i=true
@@ -5899,9 +5901,9 @@ nas_status() {
 	pidof minidlnad >/dev/null 2>&1 && dl_r=true
 	{ [ -x /etc/init.d/samba4 ] || command -v smbd >/dev/null 2>&1; } && sm_i=true
 	pidof smbd >/dev/null 2>&1 && sm_r=true
-	printf '{"mounted":%s,"usb_detected":%s,"ready_script":%s,"mountpoint":"%s","device":"%s","fstype":"%s","total":"%s","used":"%s","avail":"%s","use_pct":%s,"services":{"transmission":{"installed":%s,"running":%s},"torrserver":{"installed":%s,"running":%s},"filebrowser":{"installed":%s,"running":%s},"minidlna":{"installed":%s,"running":%s},"samba4":{"installed":%s,"running":%s}}}\n' \
+	printf '{"mounted":%s,"usb_detected":%s,"ready_script":%s,"mountpoint":"%s","device":"%s","fstype":"%s","total":"%s","used":"%s","avail":"%s","use_pct":%s,"services":{"qbittorrent":{"installed":%s,"running":%s},"transmission":{"installed":%s,"running":%s},"torrserver":{"installed":%s,"running":%s},"filebrowser":{"installed":%s,"running":%s},"minidlna":{"installed":%s,"running":%s},"samba4":{"installed":%s,"running":%s}}}\n' \
 		"$mounted" "$usb" "$ready" "$mp" "$(esc "$dev")" "$(esc "$fstype")" "$(esc "$total")" "$(esc "$used")" "$(esc "$avail")" "$pct" \
-		"$tr_i" "$tr_r" "$ts_i" "$ts_r" "$fb_i" "$fb_r" "$dl_i" "$dl_r" "$sm_i" "$sm_r"
+		"$qb_i" "$qb_r" "$tr_i" "$tr_r" "$ts_i" "$ts_r" "$fb_i" "$fb_r" "$dl_i" "$dl_r" "$sm_i" "$sm_r"
 }
 
 nas_action() {
@@ -5913,7 +5915,7 @@ nas_action() {
 			rc=$?
 			;;
 		unmount)
-			for svc in transmission torrserver filebrowser minidlna samba4; do
+			for svc in qbittorrent transmission torrserver filebrowser minidlna samba4; do
 				[ -x "/etc/init.d/$svc" ] && /etc/init.d/"$svc" stop >/dev/null 2>&1
 			done
 			sync
@@ -5922,6 +5924,13 @@ nas_action() {
 				out="$(umount "$mp" 2>&1)"
 				rc=$?
 			fi
+			;;
+		restart_qbittorrent)
+			[ -x /etc/init.d/qbittorrent ] || { echo '{"error":"qbittorrent не установлен (запустите /etc/qbittorrent_setup.sh)"}'; return 1; }
+			out="$(_zm_run 25 /etc/init.d/qbittorrent restart 2>&1)"; rc=$?
+			;;
+		stop_qbittorrent)
+			[ -x /etc/init.d/qbittorrent ] && /etc/init.d/qbittorrent stop >/dev/null 2>&1
 			;;
 		restart_transmission)
 			[ -x /etc/init.d/transmission ] || { echo '{"error":"transmission не установлен"}'; return 1; }
@@ -77500,7 +77509,7 @@ return view.extend({
 				'class': 'cbi-button cbi-button-negative',
 				'disabled': (busy || !data.mounted) ? '' : null,
 				'click': function() {
-					zm.ask('Остановить Transmission, TorrServer, FileBrowser, MiniDLNA, Samba4 и безопасно извлечь /mnt/seagate?').then(function(ok) {
+					zm.ask('Остановить qBittorrent, Transmission, TorrServer, FileBrowser, MiniDLNA, Samba4 и безопасно извлечь /mnt/seagate?').then(function(ok) {
 						if (ok) runAct('unmount', 'Сервисы остановлены, диск безопасно размонтирован');
 					});
 				}
@@ -77567,7 +77576,8 @@ return view.extend({
 		function renderServices() {
 			svcWrap.innerHTML = '';
 			var list = [
-				{ key: 'transmission', title: 'Transmission', desc: 'Торрент-клиент с веб-интерфейсом (порт 9091).', url: 'http://' + host + ':9091/', linkLabel: 'Открыть Transmission' },
+				{ key: 'qbittorrent', title: 'qBittorrent (VueTorrent)', desc: 'Основной торрент-клиент с приоритетами, категориями и последовательной загрузкой (порт 8088).', url: 'http://' + host + ':8088/', linkLabel: 'Открыть qBittorrent' },
+				{ key: 'transmission', title: 'Transmission', desc: 'Резервный торрент-клиент (порт 9091).', url: 'http://' + host + ':9091/', linkLabel: 'Открыть Transmission' },
 				{ key: 'torrserver', title: 'TorrServer (4K Онлайн)', desc: 'Стриминг торрентов для Sony BRAVIA 4K (Lampa / Vimu, порт 8090).', url: 'http://' + host + ':8090/', linkLabel: 'Открыть TorrServer', clearCache: true },
 				{ key: 'filebrowser', title: 'FileBrowser', desc: 'Личное облако и веб-менеджер файлов (порт 8085).', url: 'http://' + host + ':8085/', linkLabel: 'Открыть FileBrowser' },
 				{ key: 'minidlna', title: 'MiniDLNA (4K TV)', desc: 'DLNA-медиасервер для Sony BRAVIA 4K и Smart TV (порт 8200).', url: 'http://' + host + ':8200/', linkLabel: 'Статус MiniDLNA', rescan: true },

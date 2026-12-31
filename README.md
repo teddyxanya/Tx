@@ -107,7 +107,28 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
    ```sh
    mihomo -t -f /etc/mihomo/config.yaml && /etc/init.d/mihomo restart
    ```
-5. Откройте **Zashboard**: `http://<ROUTER_IP>:9090/ui/` (при необходимости введите API-секрет из поля `secret` в `/etc/mihomo/config.yaml`).
+5. **Обязательно добавьте постоянную зону `mihomo` в фаервол `fw4` (`/etc/config/firewall`)**, иначе после перезагрузки роутера `fw4` (`policy drop` / `handle_reject`) заблокирует весь трафик `MagiTrickle → Mihomo` (Telegram, нейронки, YouTube и др.):
+   ```sh
+   uci set firewall.mihomo=zone
+   uci set firewall.mihomo.name='mihomo'
+   uci add_list firewall.mihomo.network='Mihomo'
+   uci set firewall.mihomo.input='REJECT'
+   uci set firewall.mihomo.output='ACCEPT'
+   uci set firewall.mihomo.forward='DROP'
+   uci set firewall.mihomo.masq='1'
+   uci set firewall.mihomo.mtu_fix='1'
+   uci set firewall.lan_mihomo=forwarding
+   uci set firewall.lan_mihomo.src='lan'
+   uci set firewall.lan_mihomo.dest='mihomo'
+   uci commit firewall
+   /etc/init.d/firewall restart
+   ```
+   Проверка:
+   ```sh
+   nft list chain inet fw4 forward_lan | grep mihomo
+   nft list chain inet fw4 srcnat | grep Mihomo
+   ```
+6. Откройте **Zashboard**: `http://<ROUTER_IP>:9090/ui/` (при необходимости введите API-секрет из поля `secret` в `/etc/mihomo/config.yaml`).
 
 ---
 
@@ -137,7 +158,18 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
    ```cron
    30 4 * * * /etc/smartdns_eof_update.sh >/dev/null 2>&1
    ```
-4. В любой момент нажимайте **«Обновить список Smart DNS»** прямо в карточке Dual-DoH — отобразится актуальное количество доменов.
+4. **Запретите `https-dns-proxy` перезаписывать `dnsmasq` при перезагрузке** (иначе после ребута `:5054` попадает в глобальный `dhcp.@dnsmasq[0].server` рядом с `:5053`):
+   ```sh
+   uci set https-dns-proxy.config.dnsmasq_config_update='-'
+   uci commit https-dns-proxy
+   uci -q del_list dhcp.@dnsmasq[0].server='127.0.0.1#5054'
+   uci -q del_list dhcp.@dnsmasq[0].doh_server='127.0.0.1#5054'
+   uci commit dhcp
+   /etc/init.d/dnsmasq restart
+   grep '^server=' /var/etc/dnsmasq.conf.*
+   ```
+   (В новых версиях `Tx` функция `doh_dual_set` делает это автоматически при сохранении Dual-DoH.)
+5. В любой момент нажимайте **«Обновить список Smart DNS»** прямо в карточке Dual-DoH — отобразится актуальное количество доменов.
 
 ---
 
@@ -166,6 +198,42 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
   - **FileBrowser (`http://<ROUTER_IP>:8085/`)** — личное облако и файловый менеджер.
   - **MiniDLNA (`http://<ROUTER_IP>:8200/`)** — DLNA-сервер для **Sony BRAVIA 4K** и Smart TV (с кнопкой полного пересканирования медиатеки).
   - **Samba4 (`\\<ROUTER_IP>\Seagate`)** — сетевой диск SMB для Windows/macOS.
+
+---
+
+## Диагностика после перезагрузки (памятка)
+
+### Быстрая проверка на роутере (SSH)
+```sh
+nft list chain inet fw4 forward_lan | grep -E "mihomo|accept_to"
+nft list chain inet fw4 srcnat | grep -E "Mihomo|srcnat_mihomo"
+grep '^server=' /var/etc/dnsmasq.conf.*
+iptables -t mangle -S MT_ROUTING | head -n 5
+nft list tables | grep zapret2
+```
+Ожидаемо: в `fw4` есть `accept_to_mihomo` и `srcnat_mihomo`; глобальный `server=` в `dnsmasq` — только `127.0.0.1#5053` (+ канарейки iCloud/Mozilla), а Smart DNS (`:5054`) работает строго через `/etc/dnsmasq.d/smartdns_eof.conf`; цепочка `MT_ROUTING` и таблица `inet zapret2` присутствуют.
+
+### Структура правил MagiTrickle (`groups` vs `subscriptions`)
+Если в `MagiTrickle` на вкладке групп видна только одна группа (например, **`Свои сайты`**) — **остальные правила не пропали**:
+- Пользовательские правила лежат в разделе **`groups:`** (`/api/v1/groups`).
+- Подключаемые списки/подписки (**`Telegram`**, **`Telegram (CIDR)`**, **`Google AI`**, **`GeoBlock (от GeoHide)`**, **`CloudFlare (CIDR)`**, **`Block (Russia Inside от ITDog)`**, **`Google Play`**, **`Supercell`**, **`Roblox`**, **`Roblox (CIDR)`**) лежат в разделе **`subscriptions:`** (`/api/v1/subscriptions` — отдельная вкладка в UI MagiTrickle) файла `/etc/magitrickle/state/config.yaml`.
+
+### Подключение к `192.168.1.1` по кабелю, не теряя интернет с Wi-Fi (Windows)
+Если на основном роутере пропал интернет/DNS и нужно подключиться к нему кабелем, оставив рабочий интернет на Wi-Fi (PowerShell от имени администратора):
+```powershell
+# Посмотреть индексы интерфейсов
+Get-NetIPInterface -AddressFamily IPv4 | Select-Object InterfaceAlias, InterfaceIndex, InterfaceMetric
+
+# Оставить интернет на Wi-Fi (метрика 10), кабель — только для локальной сети 192.168.1.x (метрика 500)
+Set-NetIPInterface -InterfaceIndex <WIFI_IDX> -AddressFamily IPv4 -InterfaceMetric 10
+Set-NetIPInterface -InterfaceIndex <ETH_IDX>  -AddressFamily IPv4 -InterfaceMetric 500
+
+# После починки роутера вернуть всё обратно на авто + сбросить ручной DNS
+Set-DnsClientServerAddress -InterfaceIndex <ETH_IDX> -ResetServerAddresses
+Set-NetIPInterface -InterfaceIndex <WIFI_IDX> -AddressFamily IPv4 -AutomaticMetric Enabled
+Set-NetIPInterface -InterfaceIndex <ETH_IDX>  -AddressFamily IPv4 -AutomaticMetric Enabled
+Clear-DnsClientCache
+```
 
 ---
 

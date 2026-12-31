@@ -6717,11 +6717,14 @@ doh_dual_set() {
 		[ -n "$(uci -q get 'https-dns-proxy.@https-dns-proxy[1].listen_port' 2>/dev/null)" ] || uci -q set 'https-dns-proxy.@https-dns-proxy[1].listen_port=5054'
 		[ -n "$(uci -q get 'https-dns-proxy.@https-dns-proxy[1].listen_addr' 2>/dev/null)" ] || uci -q set 'https-dns-proxy.@https-dns-proxy[1].listen_addr=127.0.0.1'
 	fi
+	uci -q set 'https-dns-proxy.config.dnsmasq_config_update=-'
 	uci -q commit https-dns-proxy
+	uci -q del_list 'dhcp.@dnsmasq[0].server=127.0.0.1#5054' 2>/dev/null || true
+	uci -q del_list 'dhcp.@dnsmasq[0].doh_server=127.0.0.1#5054' 2>/dev/null || true
 	if ! uci -q get 'dhcp.@dnsmasq[0].server' 2>/dev/null | grep -q '127\.0\.0\.1#5053'; then
 		uci -q add_list 'dhcp.@dnsmasq[0].server=127.0.0.1#5053'
-		uci -q commit dhcp
 	fi
+	uci -q commit dhcp
 	rm -f "$DOH_STOP" 2>/dev/null
 	/etc/init.d/https-dns-proxy enable >/dev/null 2>&1
 	_zm_run 25 /etc/init.d/https-dns-proxy restart >/dev/null 2>&1

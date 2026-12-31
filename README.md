@@ -178,6 +178,7 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
 ### 5. Zapret2 и MagiTrickle: важные правила совместимости
 
 - **Hardware / Software Flow Offloading должен быть ВЫКЛЮЧЕН** (`uci show firewall | grep offload`), иначе пакеты обходят `nftables`/`NFQUEUE` и **Zapret2** / **MagiTrickle** перестают перехватывать трафик.
+- **Установите `iptables-mod-nfqueue`** (`apk add iptables-mod-nfqueue && /etc/init.d/magitrickle restart`), чтобы **MagiTrickle** перехватывал DNS-ответы в нативном режиме `NFQUEUE queue=3553` и не ломался после рестартов `firewall` из-за правила `https-dns-proxy` (`redirect to :53`).
 - **При использовании Smart DNS (`:5054`)** отключите в **MagiTrickle** пересекающиеся группы (`Google AI`, `GeoBlock` и пересекающиеся AI-домены), чтобы Smart DNS-домены не заворачивались повторно в Mihomo (`hev-socks5-tunnel`). Дополнительно в `/etc/mihomo/config.yaml` рекомендуется добавить страховку, чтобы `sniffer.override-destination: true` не подменял IP Smart DNS-прокси на SNI-домен:
   ```yaml
   sniffer:

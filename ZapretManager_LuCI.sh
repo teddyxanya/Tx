@@ -5878,7 +5878,7 @@ _tgws_latest() { curl -fsSL --connect-timeout 4 --max-time 6 "$TGWS_VERSION_URL"
 
 nas_status() {
 	local mp="/mnt/seagate" mounted=false usb=false ready=false dev="" fstype="" total="" used="" avail="" pct=0
-	local tr_i=false tr_r=false fb_i=false fb_r=false dl_i=false dl_r=false sm_i=false sm_r=false
+	local tr_i=false tr_r=false ts_i=false ts_r=false fb_i=false fb_r=false dl_i=false dl_r=false sm_i=false sm_r=false
 	[ -f /etc/seagate_ready.sh ] && ready=true
 	ls /dev/sd[a-z]* >/dev/null 2>&1 && usb=true
 	if { command -v mountpoint >/dev/null 2>&1 && mountpoint -q "$mp"; } || grep -q " $mp " /proc/mounts 2>/dev/null; then
@@ -5891,15 +5891,17 @@ nas_status() {
 	fi
 	{ [ -x /etc/init.d/transmission ] || command -v transmission-daemon >/dev/null 2>&1; } && tr_i=true
 	pidof transmission-daemon >/dev/null 2>&1 && tr_r=true
+	{ [ -x /etc/init.d/torrserver ] || command -v torrserver >/dev/null 2>&1; } && ts_i=true
+	pidof torrserver >/dev/null 2>&1 && ts_r=true
 	{ [ -x /etc/init.d/filebrowser ] || command -v filebrowser >/dev/null 2>&1; } && fb_i=true
 	pidof filebrowser >/dev/null 2>&1 && fb_r=true
 	{ [ -x /etc/init.d/minidlna ] || command -v minidlnad >/dev/null 2>&1; } && dl_i=true
 	pidof minidlnad >/dev/null 2>&1 && dl_r=true
 	{ [ -x /etc/init.d/samba4 ] || command -v smbd >/dev/null 2>&1; } && sm_i=true
 	pidof smbd >/dev/null 2>&1 && sm_r=true
-	printf '{"mounted":%s,"usb_detected":%s,"ready_script":%s,"mountpoint":"%s","device":"%s","fstype":"%s","total":"%s","used":"%s","avail":"%s","use_pct":%s,"services":{"transmission":{"installed":%s,"running":%s},"filebrowser":{"installed":%s,"running":%s},"minidlna":{"installed":%s,"running":%s},"samba4":{"installed":%s,"running":%s}}}\n' \
+	printf '{"mounted":%s,"usb_detected":%s,"ready_script":%s,"mountpoint":"%s","device":"%s","fstype":"%s","total":"%s","used":"%s","avail":"%s","use_pct":%s,"services":{"transmission":{"installed":%s,"running":%s},"torrserver":{"installed":%s,"running":%s},"filebrowser":{"installed":%s,"running":%s},"minidlna":{"installed":%s,"running":%s},"samba4":{"installed":%s,"running":%s}}}\n' \
 		"$mounted" "$usb" "$ready" "$mp" "$(esc "$dev")" "$(esc "$fstype")" "$(esc "$total")" "$(esc "$used")" "$(esc "$avail")" "$pct" \
-		"$tr_i" "$tr_r" "$fb_i" "$fb_r" "$dl_i" "$dl_r" "$sm_i" "$sm_r"
+		"$tr_i" "$tr_r" "$ts_i" "$ts_r" "$fb_i" "$fb_r" "$dl_i" "$dl_r" "$sm_i" "$sm_r"
 }
 
 nas_action() {
@@ -5911,7 +5913,7 @@ nas_action() {
 			rc=$?
 			;;
 		unmount)
-			for svc in transmission filebrowser minidlna samba4; do
+			for svc in transmission torrserver filebrowser minidlna samba4; do
 				[ -x "/etc/init.d/$svc" ] && /etc/init.d/"$svc" stop >/dev/null 2>&1
 			done
 			sync
@@ -5927,6 +5929,19 @@ nas_action() {
 			;;
 		stop_transmission)
 			[ -x /etc/init.d/transmission ] && /etc/init.d/transmission stop >/dev/null 2>&1
+			;;
+		restart_torrserver)
+			[ -x /etc/init.d/torrserver ] || { echo '{"error":"torrserver не установлен (запустите /etc/torrserver_setup.sh)"}'; return 1; }
+			out="$(_zm_run 25 /etc/init.d/torrserver restart 2>&1)"; rc=$?
+			;;
+		stop_torrserver)
+			[ -x /etc/init.d/torrserver ] && /etc/init.d/torrserver stop >/dev/null 2>&1
+			;;
+		clear_torrserver)
+			[ -x /etc/init.d/torrserver ] || { echo '{"error":"torrserver не установлен"}'; return 1; }
+			/etc/init.d/torrserver stop >/dev/null 2>&1
+			rm -rf /mnt/seagate/.torrserver/cache/* /tmp/torrserver/cache/* 2>/dev/null
+			out="$(_zm_run 25 /etc/init.d/torrserver start 2>&1)"; rc=$?
 			;;
 		restart_filebrowser)
 			[ -x /etc/init.d/filebrowser ] || { echo '{"error":"filebrowser не установлен"}'; return 1; }
@@ -5966,6 +5981,167 @@ nas_action() {
 		return 1
 	fi
 	printf '{"ok":true,"output":"%s","status":%s}\n' "$(esc "$(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')")" "$(nas_status)"
+}
+
+sqm_status() {
+	local installed=false enabled=false iface="eth1" dl_k=0 ul_k=0 qdisc="cake" script="piece_of_cake.qos" sect=""
+	[ -x /etc/init.d/sqm ] && installed=true
+	sect="$(uci -q show sqm 2>/dev/null | awk -F'[.=]' '/=queue$/ {print $2; exit}')"
+	if [ -n "$sect" ]; then
+		[ "$(uci -q get "sqm.$sect.enabled")" = "1" ] && enabled=true
+		iface="$(uci -q get "sqm.$sect.interface" || echo eth1)"
+		dl_k="$(uci -q get "sqm.$sect.download" || echo 0)"
+		ul_k="$(uci -q get "sqm.$sect.upload" || echo 0)"
+		qdisc="$(uci -q get "sqm.$sect.qdisc" || echo cake)"
+		script="$(uci -q get "sqm.$sect.script" || echo piece_of_cake.qos)"
+	fi
+	printf '{"installed":%s,"enabled":%s,"interface":"%s","download_mbps":%s,"upload_mbps":%s,"qdisc":"%s","script":"%s"}\n' \
+		"$installed" "$enabled" "$(esc "$iface")" "$(( ${dl_k:-0} / 1000 ))" "$(( ${ul_k:-0} / 1000 ))" "$(esc "$qdisc")" "$(esc "$script")"
+}
+
+sqm_set() {
+	local en="${1:-1}" dl="${2:-450}" ul="${3:-450}" iface="${4:-}" sect=""
+	[ -x /etc/init.d/sqm ] || { echo '{"error":"sqm-scripts не установлен. Запустите /etc/sqm_cake_setup.sh или apk add sqm-scripts luci-app-sqm"}'; return 1; }
+	case "$dl" in ''|*[!0-9]*) echo '{"error":"Некорректное значение Download (Мбит/с)"}'; return 1 ;; esac
+	case "$ul" in ''|*[!0-9]*) echo '{"error":"Некорректное значение Upload (Мбит/с)"}'; return 1 ;; esac
+	sect="$(uci -q show sqm 2>/dev/null | awk -F'[.=]' '/=queue$/ {print $2; exit}')"
+	[ -n "$sect" ] || { sect="eth1"; uci set "sqm.$sect=queue"; }
+	if [ "$en" = "0" ] || [ "$en" = "false" ]; then
+		uci set "sqm.$sect.enabled=0"
+		uci commit sqm
+		/etc/init.d/sqm stop >/dev/null 2>&1
+		/etc/init.d/sqm disable >/dev/null 2>&1
+		printf '{"ok":true,"status":%s}\n' "$(sqm_status)"
+		return 0
+	fi
+	if [ -z "$iface" ]; then
+		iface="$(ubus call network.interface.wan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null || true)"
+		[ -n "$iface" ] || iface="$(uci -q get network.wan.device || echo eth1)"
+	fi
+	uci set "sqm.$sect.enabled=1"
+	uci set "sqm.$sect.interface=$iface"
+	uci set "sqm.$sect.download=$((dl * 1000))"
+	uci set "sqm.$sect.upload=$((ul * 1000))"
+	uci set "sqm.$sect.qdisc=cake"
+	uci set "sqm.$sect.script=piece_of_cake.qos"
+	uci set "sqm.$sect.qdisc_advanced=1"
+	uci set "sqm.$sect.squash_dscp=1"
+	uci set "sqm.$sect.squash_ingress=1"
+	uci set "sqm.$sect.ingress_ecn=ECN"
+	uci set "sqm.$sect.egress_ecn=NOECN"
+	uci set "sqm.$sect.iqdisc_opts=nat dual-dsthost ingress"
+	uci set "sqm.$sect.eqdisc_opts=nat dual-srchost ack-filter"
+	uci set "sqm.$sect.linklayer=ethernet"
+	uci set "sqm.$sect.overhead=44"
+	uci commit sqm
+	/etc/init.d/sqm enable >/dev/null 2>&1
+	/etc/init.d/sqm restart >/dev/null 2>&1
+	printf '{"ok":true,"status":%s}\n' "$(sqm_status)"
+}
+
+tgbot_status() {
+	local script=false init=false running=false token_set=false secret_set=false chat_id="" wol_mac="" proxy_group="🚀 PROXY"
+	[ -f /etc/tg_bot.sh ] && script=true
+	[ -x /etc/init.d/tg_bot ] && init=true
+	pgrep -f '/etc/tg_bot.sh' >/dev/null 2>&1 && running=true
+	if [ -f /etc/tg_bot.conf ]; then
+		(
+			. /etc/tg_bot.conf 2>/dev/null || true
+			[ -n "${BOT_TOKEN:-}" ] && echo "T=1" || echo "T=0"
+			[ -n "${MIHOMO_SECRET:-}" ] && echo "S=1" || echo "S=0"
+			printf 'C=%s\n' "${CHAT_ID:-}"
+			printf 'W=%s\n' "${WOL_MAC:-}"
+			printf 'G=%s\n' "${PROXY_GROUP:-🚀 PROXY}"
+		) > /tmp/tg_st.$$ 2>/dev/null
+		[ "$(grep '^T=' /tmp/tg_st.$$ | cut -d= -f2)" = "1" ] && token_set=true
+		[ "$(grep '^S=' /tmp/tg_st.$$ | cut -d= -f2)" = "1" ] && secret_set=true
+		chat_id="$(grep '^C=' /tmp/tg_st.$$ | cut -d= -f2-)"
+		wol_mac="$(grep '^W=' /tmp/tg_st.$$ | cut -d= -f2-)"
+		proxy_group="$(grep '^G=' /tmp/tg_st.$$ | cut -d= -f2-)"
+		rm -f /tmp/tg_st.$$
+	fi
+	printf '{"script":%s,"init":%s,"running":%s,"token_set":%s,"secret_set":%s,"chat_id":"%s","wol_mac":"%s","proxy_group":"%s"}\n' \
+		"$script" "$init" "$running" "$token_set" "$secret_set" "$(esc "$chat_id")" "$(esc "$wol_mac")" "$(esc "$proxy_group")"
+}
+
+_sq_esc() { printf '%s' "$1" | sed "s/'/'\\''/g"; }
+
+tgbot_set() {
+	local token="$1" chat_id="$2" wol_mac="$3" secret="$4" group="${5:-🚀 PROXY}"
+	local cur_tok="" cur_sec="" cur_api="http://127.0.0.1:9090" cur_iface="br-lan" cur_tr="http://127.0.0.1:9091/transmission/rpc" cur_tu="" cur_tp=""
+	if [ -f /etc/tg_bot.conf ]; then
+		. /etc/tg_bot.conf 2>/dev/null || true
+		cur_tok="${BOT_TOKEN:-}"
+		cur_sec="${MIHOMO_SECRET:-}"
+		cur_api="${MIHOMO_API:-$cur_api}"
+		cur_iface="${WOL_IFACE:-$cur_iface}"
+		cur_tr="${TR_URL:-$cur_tr}"
+		cur_tu="${TR_USER:-}"
+		cur_tp="${TR_PASS:-}"
+	fi
+	[ -n "$token" ] && cur_tok="$token"
+	[ -n "$secret" ] && cur_sec="$secret"
+	[ -n "$group" ] || group="🚀 PROXY"
+	cat > /etc/tg_bot.conf << EOF
+BOT_TOKEN='$(_sq_esc "$cur_tok")'
+CHAT_ID='$(_sq_esc "$chat_id")'
+MIHOMO_API='$(_sq_esc "$cur_api")'
+MIHOMO_SECRET='$(_sq_esc "$cur_sec")'
+PROXY_GROUP='$(_sq_esc "$group")'
+WOL_MAC='$(_sq_esc "$wol_mac")'
+WOL_IFACE='$(_sq_esc "$cur_iface")'
+TR_URL='$(_sq_esc "$cur_tr")'
+TR_USER='$(_sq_esc "$cur_tu")'
+TR_PASS='$(_sq_esc "$cur_tp")'
+EOF
+	chmod 600 /etc/tg_bot.conf
+	printf '{"ok":true,"status":%s}\n' "$(tgbot_status)"
+}
+
+tgbot_action() {
+	local act="$1" out="" rc=0
+	case "$act" in
+		start|restart)
+			[ -x /etc/init.d/tg_bot ] || { echo '{"error":"Сервис /etc/init.d/tg_bot не найден (запустите /etc/tg_bot_setup.sh)"}'; return 1; }
+			/etc/init.d/tg_bot enable >/dev/null 2>&1
+			out="$(_zm_run 15 /etc/init.d/tg_bot restart 2>&1)"; rc=$?
+			;;
+		stop)
+			[ -x /etc/init.d/tg_bot ] && /etc/init.d/tg_bot stop >/dev/null 2>&1
+			;;
+		test)
+			[ -f /etc/tg_bot.sh ] || { echo '{"error":"Скрипт /etc/tg_bot.sh не найден на роутере"}'; return 1; }
+			out="$(_zm_run 20 sh /etc/tg_bot.sh --test 2>&1)"; rc=$?
+			;;
+		*)
+			echo '{"error":"Неизвестное действие Telegram-бота"}'; return 1 ;;
+	esac
+	sleep 1
+	if [ "$rc" -ne 0 ]; then
+		printf '{"error":"%s","status":%s}\n' "$(esc "$(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')")" "$(tgbot_status)"
+		return 1
+	fi
+	printf '{"ok":true,"output":"%s","status":%s}\n' "$(esc "$(printf '%s' "$out" | tail -n 3 | tr '\n' ' ')")" "$(tgbot_status)"
+}
+
+z2_pro_info() {
+	[ -f /etc/zapret2_upgrade.sh ] || { echo '{"error":"Скрипт /etc/zapret2_upgrade.sh не найден на роутере"}'; return 1; }
+	_zm_run 25 sh /etc/zapret2_upgrade.sh --as-info-json
+}
+
+z2_pro_apply() {
+	local mode="$1" arg="$2" out="" rc=0
+	[ -f /etc/zapret2_upgrade.sh ] || { echo '{"error":"Скрипт /etc/zapret2_upgrade.sh не найден на роутере"}'; return 1; }
+	case "$mode" in
+		circular) out="$(_zm_run 35 sh /etc/zapret2_upgrade.sh --apply-circular 2>&1)"; rc=$? ;;
+		as) out="$(_zm_run 35 sh /etc/zapret2_upgrade.sh --apply-as "$arg" 2>&1)"; rc=$? ;;
+		*) echo '{"error":"Неизвестный режим z2_pro_apply"}'; return 1 ;;
+	esac
+	if [ "$rc" -ne 0 ]; then
+		printf '{"error":"%s"}\n' "$(esc "$(printf '%s' "$out" | tail -n 4 | tr '\n' ' ')")"
+		return 1
+	fi
+	printf '{"ok":true,"output":"%s"}\n' "$(esc "$(printf '%s' "$out" | tail -n 4 | tr '\n' ' ')")"
 }
 
 mixomo_status() {
@@ -11111,6 +11287,13 @@ case "$cmd" in
 	mixomo_status)                        mixomo_status ;;
 	nas_status)                           nas_status ;;
 	nas_action)                           nas_action "$1" ;;
+	sqm_status)                           sqm_status ;;
+	sqm_set)                              sqm_set "$1" "$2" "$3" "$4" ;;
+	tgbot_status)                         tgbot_status ;;
+	tgbot_set)                            tgbot_set "$1" "$2" "$3" "$4" "$5" ;;
+	tgbot_action)                         tgbot_action "$1" ;;
+	z2_pro_info)                          z2_pro_info ;;
+	z2_pro_apply)                         z2_pro_apply "$1" "$2" ;;
 	mixomo_action)                        mixomo_action "$1" ;;
 	mixomo_config_get)                    mixomo_config_get ;;
 	mixomo_config_set)                    mixomo_config_set "$1" ;;
@@ -52466,6 +52649,13 @@ list_methods() {
 	json_add_object "mixomo_status";           json_close_object
 	json_add_object "nas_status";              json_close_object
 	json_add_object "nas_action";              json_add_string "act" "string"; json_close_object
+	json_add_object "sqm_status";              json_close_object
+	json_add_object "sqm_set";                 json_add_string "enabled" "string"; json_add_string "download" "string"; json_add_string "upload" "string"; json_add_string "iface" "string"; json_close_object
+	json_add_object "tgbot_status";            json_close_object
+	json_add_object "tgbot_set";               json_add_string "token" "string"; json_add_string "chat_id" "string"; json_add_string "wol_mac" "string"; json_add_string "secret" "string"; json_add_string "group" "string"; json_close_object
+	json_add_object "tgbot_action";            json_add_string "act" "string"; json_close_object
+	json_add_object "z2_pro_info";             json_close_object
+	json_add_object "z2_pro_apply";            json_add_string "mode" "string"; json_add_string "arg" "string"; json_close_object
 	json_add_object "mixomo_action";           json_add_string "action" "string"; json_close_object
 	json_add_object "mixomo_config_get";       json_close_object
 	json_add_object "mixomo_config_set";       json_add_string "content" "string"; json_close_object
@@ -52695,6 +52885,13 @@ call_method() {
 		mixomo_status)           "$BACKEND" mixomo_status ;;
 		nas_status)              "$BACKEND" nas_status ;;
 		nas_action)              json_get_var act act; "$BACKEND" nas_action "$act" ;;
+		sqm_status)              "$BACKEND" sqm_status ;;
+		sqm_set)                 json_get_var enabled enabled; json_get_var download download; json_get_var upload upload; json_get_var iface iface; "$BACKEND" sqm_set "$enabled" "$download" "$upload" "$iface" ;;
+		tgbot_status)            "$BACKEND" tgbot_status ;;
+		tgbot_set)               json_get_var token token; json_get_var chat_id chat_id; json_get_var wol_mac wol_mac; json_get_var secret secret; json_get_var group group; "$BACKEND" tgbot_set "$token" "$chat_id" "$wol_mac" "$secret" "$group" ;;
+		tgbot_action)            json_get_var act act; "$BACKEND" tgbot_action "$act" ;;
+		z2_pro_info)             "$BACKEND" z2_pro_info ;;
+		z2_pro_apply)            json_get_var mode mode; json_get_var arg arg; "$BACKEND" z2_pro_apply "$mode" "$arg" ;;
 		mixomo_action)           json_get_var action action; "$BACKEND" mixomo_action "$action" ;;
 		mixomo_config_get)       "$BACKEND" mixomo_config_get ;;
 		mixomo_config_set)       json_get_var content content; printf '%s' "$content" | "$BACKEND" mixomo_config_set @stdin ;;
@@ -52842,6 +53039,9 @@ cat > '/usr/share/rpcd/acl.d/luci-app-zapret-manager.json' << 'ZM_INSTALLER_EOF'
 					"backup_list",
 					"mixomo_status",
 					"nas_status",
+					"sqm_status",
+					"tgbot_status",
+					"z2_pro_info",
 					"mixomo_proxies",
 					"mixomo_config_get",
 					"mixomo_warp_status",
@@ -52971,6 +53171,10 @@ cat > '/usr/share/rpcd/acl.d/luci-app-zapret-manager.json' << 'ZM_INSTALLER_EOF'
 					"mixomo_action",
 					"mixomo_config_set",
 					"nas_action",
+					"sqm_set",
+					"tgbot_set",
+					"tgbot_action",
+					"z2_pro_apply",
 					"mixomo_subscription_set",
 					"mixomo_filter_set",
 					"mixomo_magitrickle_list_set",
@@ -53458,6 +53662,13 @@ function zmUpdateFromVersions(d) {
 var callMixomoStatus = zmDeclare({ object: 'zapret-manager', method: 'mixomo_status', expect: {} });
 var callNasStatus = zmDeclare({ object: 'zapret-manager', method: 'nas_status', expect: {} });
 var callNasAction = zmDeclare({ object: 'zapret-manager', method: 'nas_action', params: ['act'], expect: {} });
+var callSqmStatus = zmDeclare({ object: 'zapret-manager', method: 'sqm_status', expect: {} });
+var callSqmSet = zmDeclare({ object: 'zapret-manager', method: 'sqm_set', params: ['enabled', 'download', 'upload', 'iface'], expect: {} });
+var callTgbotStatus = zmDeclare({ object: 'zapret-manager', method: 'tgbot_status', expect: {} });
+var callTgbotSet = zmDeclare({ object: 'zapret-manager', method: 'tgbot_set', params: ['token', 'chat_id', 'wol_mac', 'secret', 'group'], expect: {} });
+var callTgbotAction = zmDeclare({ object: 'zapret-manager', method: 'tgbot_action', params: ['act'], expect: {} });
+var callZ2ProInfo = zmDeclare({ object: 'zapret-manager', method: 'z2_pro_info', expect: {} });
+var callZ2ProApply = zmDeclare({ object: 'zapret-manager', method: 'z2_pro_apply', params: ['mode', 'arg'], expect: {} });
 var callMixomoAction = zmDeclare({ object: 'zapret-manager', method: 'mixomo_action', params: ['action'], expect: {} });
 var callMixomoConfigGet = zmDeclare({ object: 'zapret-manager', method: 'mixomo_config_get', expect: {} });
 var callMixomoConfigSet = zmDeclare({ object: 'zapret-manager', method: 'mixomo_config_set', params: ['content'], expect: {} });
@@ -56382,6 +56593,13 @@ return baseclass.extend({
 	mixomoStatus: callMixomoStatus,
 	nasStatus: callNasStatus,
 	nasAction: callNasAction,
+	sqmStatus: callSqmStatus,
+	sqmSet: callSqmSet,
+	tgbotStatus: callTgbotStatus,
+	tgbotSet: callTgbotSet,
+	tgbotAction: callTgbotAction,
+	z2ProInfo: callZ2ProInfo,
+	z2ProApply: callZ2ProApply,
 	mixomoAction: callMixomoAction,
 	mixomoConfigGet: callMixomoConfigGet,
 	mixomoConfigSet: bigText(callMixomoConfigSet),
@@ -70813,6 +71031,43 @@ function z2StratCard(view) {
 				z2PanelBox.appendChild(view.z2Fs2Node);
 				z2PanelBox.appendChild(view.z2BlobNode);
 				z2PanelBox.appendChild(view.z2ConfCard);
+				if (!view.z2ProCard) {
+					var zpInfo = E('div', { 'class': 'zm-hint', 'style': 'margin:6px 0 10px' }, 'Нажмите «Определить провайдера (AS)» для проверки базы zemidala/nfqws2-strategies и наличия zapret-auto.lua.');
+					var zpAs = '';
+					var zpBusy = false;
+					view.z2ProCard = E('div', { 'class': 'zm-card' }, [
+						E('h3', {}, 'Умные стратегии (Lua circular + база AS)'),
+						zpInfo,
+						E('div', { 'class': 'zm-actions' }, [
+							E('button', { 'class': 'cbi-button cbi-button-action', 'click': function() {
+								if (zpBusy) return; zpBusy = true; zpInfo.textContent = 'Определяем IP, AS и проверяем GitHub…';
+								zm.z2ProInfo().then(function(r) {
+									zpBusy = false;
+									if (!r || r.error) { zpInfo.textContent = (r && r.error) || 'Ошибка проверки'; return; }
+									zpAs = r.as_num || '';
+									zpInfo.textContent = 'IP: ' + (r.ip || '?') + ' · Провайдер: ' + (r.org || '?') + ' (AS' + (zpAs || '?') + ') · Lua circular: ' + (r.has_circular ? 'готов' : 'нет zapret-auto.lua') + ' · База AS: ' + (r.as_found ? ('найдено ' + (r.as_count || 0) + ' стр.' + (r.top_strategy ? ', топ: ' + r.top_strategy : '')) : 'нет профиля для этого AS');
+								}).catch(function() { zpBusy = false; zpInfo.textContent = 'Роутер не ответил'; });
+							} }, 'Определить провайдера (AS)'),
+							E('button', { 'class': 'cbi-button cbi-button-positive', 'click': function() {
+								if (zpBusy) return; zpBusy = true;
+								zm.z2ProApply('circular', '').then(function(r) {
+									zpBusy = false;
+									if (!r || r.error) { zm.toast((r && r.error) || 'Ошибка применения circular', 'error', 8000); return; }
+									zm.toast('Включён авто-перебор стратегий Lua circular (--fwmark=0x40000000)', 'info');
+								}).catch(function() { zpBusy = false; zm.toast('Роутер не ответил', 'error'); });
+							} }, 'Включить авто-перебор (circular)'),
+							E('button', { 'class': 'cbi-button', 'click': function() {
+								if (zpBusy) return; zpBusy = true;
+								zm.z2ProApply('as', zpAs).then(function(r) {
+									zpBusy = false;
+									if (!r || r.error) { zm.toast((r && r.error) || 'Профиль AS не применён', 'error', 8000); return; }
+									zm.toast('Применена топ-стратегия для AS' + (zpAs || ''), 'info');
+								}).catch(function() { zpBusy = false; zm.toast('Роутер не ответил', 'error'); });
+							} }, 'Применить топ-стратегию AS')
+						])
+					]);
+				}
+				z2PanelBox.appendChild(view.z2ProCard);
 				z2PanelBox.style.display = '';
 				view.z2Shown = true;
 				if (z2Had && z2Reopen) {
@@ -76182,6 +76437,102 @@ return view.extend({
 		put('mirror', mirrorCard);
 		anchor('Зеркало OpenWrt', mirrorCard);
 
+		// === SQM CAKE (anti-bufferbloat) ===
+		var sqmBadge = E('span', { 'class': 'zm-badge zm-off' }, 'загрузка…');
+		var sqmDl = E('input', { 'type': 'number', 'class': 'cbi-input-text', 'min': '1', 'max': '2500', 'value': '450', 'style': 'width:110px' });
+		var sqmUl = E('input', { 'type': 'number', 'class': 'cbi-input-text', 'min': '1', 'max': '2500', 'value': '450', 'style': 'width:110px' });
+		var sqmIf = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'placeholder': 'авто (WAN)', 'style': 'width:130px' });
+		var sqmBusy = false;
+		function sqmPaint(st) {
+			st = st || {};
+			if (!st.installed) { sqmBadge.className = 'zm-badge zm-warn'; sqmBadge.textContent = 'не установлен'; }
+			else if (st.enabled) { sqmBadge.className = 'zm-badge zm-ok'; sqmBadge.textContent = 'включён (' + (st.download_mbps || 0) + '/' + (st.upload_mbps || 0) + ' Мбит/с)'; }
+			else { sqmBadge.className = 'zm-badge zm-off'; sqmBadge.textContent = 'выключен'; }
+			if (st.download_mbps > 0) sqmDl.value = String(st.download_mbps);
+			if (st.upload_mbps > 0) sqmUl.value = String(st.upload_mbps);
+			if (st.interface) sqmIf.value = st.interface;
+		}
+		zm.sqmStatus().then(sqmPaint).catch(function() { sqmBadge.textContent = 'ошибка'; });
+		function sqmApply(en) {
+			if (sqmBusy) return;
+			sqmBusy = true;
+			zm.sqmSet(en ? '1' : '0', String(sqmDl.value || '450'), String(sqmUl.value || '450'), String(sqmIf.value || '').trim()).then(function(r) {
+				sqmBusy = false;
+				if (!r || r.error) { zm.toast((r && r.error) || 'Ошибка SQM', 'error', 7000); return; }
+				if (r.status) sqmPaint(r.status);
+				zm.toast(en ? 'SQM CAKE включён' : 'SQM CAKE отключён', 'info');
+			}).catch(function() { sqmBusy = false; zm.toast('Роутер не ответил', 'error'); });
+		}
+		var sqmCard = E('div', { 'class': 'zm-card' }, [
+			E('h3', {}, [ 'SQM CAKE (Анти-Bufferbloat) ', sqmBadge ]),
+			E('p', { 'class': 'zm-hint' }, 'Держит низкий пинг в играх и звонках при активных торрентах. Укажите ~90% от реальной скорости тарифа. Требует /etc/sqm_cake_setup.sh (sqm-scripts).'),
+			E('div', { 'class': 'zm-actions', 'style': 'gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px' }, [
+				E('label', {}, 'Download (Мбит/с): '), sqmDl,
+				E('label', {}, 'Upload (Мбит/с): '), sqmUl,
+				E('label', {}, 'WAN: '), sqmIf
+			]),
+			E('div', { 'class': 'zm-actions' }, [
+				E('button', { 'class': 'cbi-button cbi-button-positive', 'click': function() { sqmApply(true); } }, 'Включить и применить'),
+				E('button', { 'class': 'cbi-button', 'click': function() { sqmApply(false); } }, 'Отключить')
+			])
+		]);
+		put('sqm', sqmCard);
+		anchor('SQM CAKE', sqmCard);
+
+		// === Telegram-бот управления ===
+		var tgBadge = E('span', { 'class': 'zm-badge zm-off' }, 'загрузка…');
+		var tgTok = E('input', { 'type': 'password', 'class': 'cbi-input-text', 'placeholder': 'Bot Token (@BotFather)', 'style': 'width:260px' });
+		var tgChat = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'placeholder': 'Chat ID', 'style': 'width:160px' });
+		var tgWol = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'placeholder': 'AA:BB:CC:DD:EE:FF', 'style': 'width:180px' });
+		var tgSec = E('input', { 'type': 'password', 'class': 'cbi-input-text', 'placeholder': 'Mihomo secret (опц.)', 'style': 'width:180px' });
+		var tgGrp = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'value': '🚀 PROXY', 'style': 'width:150px' });
+		var tgBusy = false;
+		function tgPaint(st) {
+			st = st || {};
+			if (!st.script) { tgBadge.className = 'zm-badge zm-warn'; tgBadge.textContent = 'скрипт не установлен'; }
+			else if (st.running) { tgBadge.className = 'zm-badge zm-ok'; tgBadge.textContent = 'работает'; }
+			else { tgBadge.className = 'zm-badge zm-off'; tgBadge.textContent = 'остановлен'; }
+			if (st.token_set) tgTok.placeholder = 'Задан (оставьте пустым, чтобы не менять)';
+			if (st.secret_set) tgSec.placeholder = 'Задан (оставьте пустым)';
+			if (st.chat_id) tgChat.value = st.chat_id;
+			if (st.wol_mac) tgWol.value = st.wol_mac;
+			if (st.proxy_group) tgGrp.value = st.proxy_group;
+		}
+		zm.tgbotStatus().then(tgPaint).catch(function() { tgBadge.textContent = 'ошибка'; });
+		function tgRun(act, msg) {
+			if (tgBusy) return;
+			tgBusy = true;
+			zm.tgbotAction(act).then(function(r) {
+				tgBusy = false;
+				if (!r || r.error) { zm.toast((r && r.error) || 'Ошибка Telegram-бота', 'error', 7000); return; }
+				if (r.status) tgPaint(r.status);
+				zm.toast(msg || 'Готово', 'info');
+			}).catch(function() { tgBusy = false; zm.toast('Роутер не ответил', 'error'); });
+		}
+		var tgCard = E('div', { 'class': 'zm-card' }, [
+			E('h3', {}, [ 'Telegram-бот управления ', tgBadge ]),
+			E('p', { 'class': 'zm-hint' }, 'Команды: /status, /proxy (inline-кнопки Mihomo), /nas, /wol, /dl <magnet>, /reboot. Требует /etc/tg_bot.sh и /etc/tg_bot_setup.sh.'),
+			E('div', { 'style': 'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px' }, [ tgTok, tgChat, tgWol, tgSec, tgGrp ]),
+			E('div', { 'class': 'zm-actions' }, [
+				E('button', { 'class': 'cbi-button cbi-button-action', 'click': function() {
+					if (tgBusy) return;
+					tgBusy = true;
+					zm.tgbotSet(tgTok.value.trim(), tgChat.value.trim(), tgWol.value.trim(), tgSec.value.trim(), tgGrp.value.trim() || '🚀 PROXY').then(function(r) {
+						tgBusy = false;
+						if (!r || r.error) { zm.toast((r && r.error) || 'Не удалось сохранить', 'error'); return; }
+						tgTok.value = ''; tgSec.value = '';
+						if (r.status) tgPaint(r.status);
+						zm.toast('Настройки Telegram-бота сохранены', 'info');
+					}).catch(function() { tgBusy = false; zm.toast('Роутер не ответил', 'error'); });
+				} }, 'Сохранить'),
+				E('button', { 'class': 'cbi-button cbi-button-positive', 'click': function() { tgRun('restart', 'Telegram-бот запущен'); } }, 'Запустить / Перезапустить'),
+				E('button', { 'class': 'cbi-button', 'click': function() { tgRun('stop', 'Telegram-бот остановлен'); } }, 'Остановить'),
+				E('button', { 'class': 'cbi-button cbi-button-action', 'click': function() { tgRun('test', 'Тестовое сообщение отправлено в Telegram'); } }, 'Отправить тест')
+			])
+		]);
+		put('tgbot', tgCard);
+		anchor('Telegram-бот', tgCard);
+
 		anchors.forEach(function(a) { jump.appendChild(a); });
 		return wrap;
 	}
@@ -77149,7 +77500,7 @@ return view.extend({
 				'class': 'cbi-button cbi-button-negative',
 				'disabled': (busy || !data.mounted) ? '' : null,
 				'click': function() {
-					zm.ask('Остановить Transmission, FileBrowser, MiniDLNA, Samba4 и безопасно извлечь /mnt/seagate?').then(function(ok) {
+					zm.ask('Остановить Transmission, TorrServer, FileBrowser, MiniDLNA, Samba4 и безопасно извлечь /mnt/seagate?').then(function(ok) {
 						if (ok) runAct('unmount', 'Сервисы остановлены, диск безопасно размонтирован');
 					});
 				}
@@ -77202,6 +77553,13 @@ return view.extend({
 					'click': function() { runAct('rescan_minidlna', 'Запущено полное пересканирование медиатеки MiniDLNA'); }
 				}, 'Пересканировать'));
 			}
+			if (cfg.clearCache) {
+				acts.push(E('button', {
+					'class': 'cbi-button cbi-button-action',
+					'disabled': (busy || !st.installed) ? '' : null,
+					'click': function() { runAct('clear_torrserver', 'Кэш TorrServer очищен, сервис перезапущен'); }
+				}, 'Очистить кэш'));
+			}
 			card.appendChild(E('div', { 'class': 'zm-actions' }, acts));
 			return card;
 		}
@@ -77210,6 +77568,7 @@ return view.extend({
 			svcWrap.innerHTML = '';
 			var list = [
 				{ key: 'transmission', title: 'Transmission', desc: 'Торрент-клиент с веб-интерфейсом (порт 9091).', url: 'http://' + host + ':9091/', linkLabel: 'Открыть Transmission' },
+				{ key: 'torrserver', title: 'TorrServer (4K Онлайн)', desc: 'Стриминг торрентов для Sony BRAVIA 4K (Lampa / Vimu, порт 8090).', url: 'http://' + host + ':8090/', linkLabel: 'Открыть TorrServer', clearCache: true },
 				{ key: 'filebrowser', title: 'FileBrowser', desc: 'Личное облако и веб-менеджер файлов (порт 8085).', url: 'http://' + host + ':8085/', linkLabel: 'Открыть FileBrowser' },
 				{ key: 'minidlna', title: 'MiniDLNA (4K TV)', desc: 'DLNA-медиасервер для Sony BRAVIA 4K и Smart TV (порт 8200).', url: 'http://' + host + ':8200/', linkLabel: 'Статус MiniDLNA', rescan: true },
 				{ key: 'samba4', title: 'Samba4 (SMB)', desc: 'Сетевой диск для Windows, macOS и медиаприставок.', smb: '\\\\' + host + '\\Seagate' }
@@ -88508,7 +88867,7 @@ var ROUTES = [
 	{ id: 'look', title: 'Оформление', sub: 'Тема, цвета, шрифт и фон', icon: 'palette', group: 'Сервис', local: function () { return lookPage(); } },
 	{ id: 'backup', title: 'Резервная копия', sub: 'Сохранение и возврат настроек', icon: 'archive', group: 'Сервис', view: 'system', part: 'backup' },
 	{ id: 'monitor', title: 'Монитор ресурсов', sub: 'Процессор, память и процессы', icon: 'activity', group: 'Сервис' },
-	{ id: 'nas', title: 'USB / NAS', sub: 'Диск, торренты, облако и DLNA', icon: 'archive', group: 'Сервис' },
+	{ id: 'nas', title: 'USB / NAS', sub: 'Диск, торренты, TorrServer, облако и DLNA', icon: 'archive', group: 'Сервис' },
 	{ id: 'watch', title: 'Фоновые проверки', sub: 'Что роутер проверяет сам', icon: 'clock', group: 'Сервис', view: 'system', part: 'watch' },
 	{ id: 'pages', title: 'Компоненты панели', sub: 'Страницы панели и их размер', icon: 'layers', group: 'Сервис', view: 'system', part: 'pages' },
 	{ id: 'openwrt', title: 'Настройка OpenWrt', sub: 'Время, Wi-Fi и другие настройки', icon: 'sliders', group: 'Сервис' },

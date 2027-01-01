@@ -11,7 +11,7 @@
 - **AmneziaWG 3.1 из подписки (`awg0`)** — встроенная карточка в `Tx → AmneziaWG` для обновления списка узлов из подписки и переключения ядерного туннеля `awg0` в 1 клик с контролем времени `handshake`.
 - **Mixomo (`Mihomo` + `Zashboard` / `MetaCubeXD` + `MagiTrickle` + `hev-socks5-tunnel`)** — политическая маршрутизация, встроенная вкладка **«Конфигурация Mihomo»** в `Tx → Mixomo` и прокси-ядро с нативной поддержкой **AmneziaWG 3.1** (`version: 3`, `kebab-case`: `header-protection-key`, `content-padding-addition`, `random-trailers`, `disable-cookies`), VLESS Reality/XHTTP/gRPC/WS, Hysteria2 и TrustTunnel без необходимости поднимать отдельный ядерный `awg0`.
 - **USB / NAS (`Службы → Tx → USB / NAS`)** — встроенная страница управления внешним USB 3.0 диском (`/mnt/seagate`): прогресс-бар свободного места, кнопки **«Подключить и запустить»** (`/etc/seagate_ready.sh`) и **«Безопасно извлечь»**, статус и прямые ссылки на **qBittorrent (VueTorrent)** (`:8088`), **Transmission** (`:9091`, резервный), **TorrServer** (`:8090`, стриминг 4K для Sony BRAVIA + очистка кэша), **FileBrowser** (`:8085`), **MiniDLNA** (`:8200`, с пересканированием для 4K TV) и **Samba4** (`\\<ROUTER_IP>\Seagate`).
-- **SQM CAKE и Telegram-бот (`Службы → Tx → Настройка OpenWrt`)** — карточки управления очередью `cake` (`piece_of_cake.qos`) и легковесным Telegram-ботом (`/etc/tg_bot.sh`: `/status`, `/proxy`, `/nas`, `/wol`, `/dl`, `/reboot`; автоматически ходит к `api.telegram.org` через локальный прокси Mihomo `:7890` с fallback, для `/wol` нужен пакет `apk add etherwake`).
+- **SQM CAKE и Telegram-бот (`Службы → Tx → Настройка OpenWrt`)** — карточки управления очередью `cake` (`piece_of_cake.qos`) и легковесным Telegram-ботом (`scripts/tg_bot.sh`: `/status`, `/proxy`, `/nas`, `/wol`, `/dl`, приём `.torrent`-файлов, `/torrents`, `/pause`, `/resume`, `/reboot`; автоматически ходит к `api.telegram.org` через локальный прокси Mihomo `:7890` с fallback, для `/wol` нужен пакет `apk add etherwake`).
 - **Zapret2 Pro (`Службы → Tx → Zapret2`)** — карточка **«Умные стратегии (Lua circular + база AS)»**: определение провайдера/AS, загрузка стратегий из `zemidala/nfqws2-strategies` и включение авто-перебора `circular` с `--fwmark=0x40000000`.
 - **Zapret / Zapret2**, **Steer (`splify2/steer`)**, **Forkozz (`sing-box`)**, **sTGWS** — модули DPI-обхода и альтернативные движки маршрутизации.
 
@@ -156,7 +156,7 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
    - **Основной DoH (`:5053`):** `https://common.dot.dns.yandex.net/dns-query` (или любой другой DoH-сервер).
    - **Smart DNS DoH (`:5054`):** `https://<SMARTDNS_DOH_HOST>/dns-query/<SMARTDNS_TOKEN>`.
    Панель обновит `@https-dns-proxy[0]` и `@https-dns-proxy[1]` и перезапустит `https-dns-proxy` + `dnsmasq`, не трогая соседний инстанс и конфиги в `/etc/dnsmasq.d/`.
-3. Установите скрипт обновления доменов `/etc/smartdns_eof_update.sh` (`chmod +x /etc/smartdns_eof_update.sh`), который формирует `/etc/dnsmasq.d/smartdns_eof.conf` (`server=/<domain>/127.0.0.1#5054`), и добавьте его в cron (`crontab -e`):
+3. Установите скрипт обновления доменов `scripts/smartdns_eof_update.sh` в `/etc/smartdns_eof_update.sh` (`chmod +x /etc/smartdns_eof_update.sh`), который формирует `/etc/dnsmasq.d/smartdns_eof.conf` (`server=/<domain>/127.0.0.1#5054`), автоматически добавляет обязательные домены Google AI / BotGuard (`clients6.google.com`, `jnn-pa.googleapis.com`, `firebaseinstallations.googleapis.com`) для предотвращения ошибки региона `1060` в Gemini и исключает домены Steam (`steam*`, `valvesoftware.com`), чтобы Steam работал единым прямым каналом без раздвоения локации. Добавьте его в cron (`crontab -e`):
    ```cron
    30 4 * * * /etc/smartdns_eof_update.sh >/dev/null 2>&1
    ```
@@ -200,7 +200,24 @@ wget -qO /tmp/tx-cli.sh https://raw.githubusercontent.com/teddyxanya/Tx/main/Zap
   - **Transmission (`http://<ROUTER_IP>:9091/`)** — торрент-клиент с веб-интерфейсом.
   - **FileBrowser (`http://<ROUTER_IP>:8085/`)** — личное облако и файловый менеджер.
   - **MiniDLNA (`http://<ROUTER_IP>:8200/`)** — DLNA-сервер для **Sony BRAVIA 4K** и Smart TV (с кнопкой полного пересканирования медиатеки).
-  - **Samba4 (`\\<ROUTER_IP>\Seagate`)** — сетевой диск SMB для Windows/macOS.
+  - **Samba4 (`\\<ROUTER_IP>\Seagate`)** — сетевой диск SMB для Windows/macOS (для плавного 4K по сети рекомендуется включить `use sendfile = yes`, `aio read size = 0`, `aio write size = 0` в `/etc/samba/smb.conf.template`).
+- **Защита флеша `/overlay`:** при смонтированном диске выполните `chmod 0555 /overlay/upper/mnt/seagate`, чтобы при отключённом USB-диске торренты не писались во внутреннюю память роутера.
+
+---
+
+### 7. Вспомогательные скрипты (`scripts/`)
+
+Все скрипты лежат прямо в этом репозитории и ставятся на роутер в `/etc/`:
+
+| Скрипт | Назначение |
+|---|---|
+| `scripts/awg3_sync.sh` | Синхронизация и переключение узлов AmneziaWG 3.1 (`awg0`) из подписки. |
+| `scripts/smartdns_eof_update.sh` | Обновление `/etc/dnsmasq.d/smartdns_eof.conf` (`:5054`) с автодобавлением `clients6`/`jnn-pa`/`firebaseinstallations` и исключением Steam. |
+| `scripts/qbittorrent_setup.sh` | Установка **qBittorrent-nox** (ARM64 static) + **VueTorrent UI** (`:8088`, бинарник/конфиг на `/mnt/seagate/.qbittorrent`). |
+| `scripts/torrserver_setup.sh` | Установка **TorrServer** (`linux-arm64`, `:8090`, кэш на `/mnt/seagate/.torrserver`). |
+| `scripts/sqm_cake_setup.sh` | Настройка **SQM CAKE** (`piece_of_cake.qos`, `overhead=44`) против bufferbloat. |
+| `scripts/tg_bot.sh` / `scripts/tg_bot_setup.sh` | Легковесный Telegram-бот (BusyBox `ash` + `curl` + `jsonfilter`): `/status`, `/proxy`, `/nas`, `/wol`, `/dl`, `.torrent`-файлы, `/torrents`, `/pause`, `/resume`, `/reboot`. |
+| `scripts/zapret2_upgrade.sh` | Помощник **Zapret2**: определение AS, база `zemidala/nfqws2-strategies`, Lua `circular` с `--fwmark=0x40000000`. |
 
 ---
 
